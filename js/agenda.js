@@ -104,7 +104,7 @@ const AGENDA = (() => {
         h += `<div class="ag-item${alt < 44 ? ' curto' : ''}" style="top:${top}px;height:${alt}px;left:calc(${x.faixa * larg}% + 2px);width:calc(${larg}% - 4px);border-left-color:${cor};background:${cor}1a"
                   onclick="event.stopPropagation();AGENDA.abrir('${a.id}')" title="${esc(a.paciente?.nome || '')}">
           <div class="ag-item-h">${hhmm(d)}${a.tipo ? ' · ' + esc(a.tipo) : ''}</div>
-          <div class="ag-item-n">${esc(a.paciente?.nome || 'Paciente')}</div>
+          <div class="ag-item-n">${avatar(a.paciente?.nome, 'mini', a.paciente?.foto)}${esc(a.paciente?.nome || 'Paciente')}</div>
           ${visao === 'semana' && !filtroMedico ? `<div class="ag-item-m">${esc(medico(a.medico_id)?.nome || '')}</div>` : ''}
         </div>`;
       });
@@ -177,7 +177,7 @@ const AGENDA = (() => {
     el('agm-pac-busca').value = '';
     if (p) {
       const tel = p.whatsapp || p.telefone;
-      el('agm-pac-escolhido').innerHTML = `<div><b>${esc(p.nome)}</b><span>${[p.data_nasc ? idadeDe(p.data_nasc) : '', tel || ''].filter(Boolean).map(esc).join(' · ')}</span></div>
+      el('agm-pac-escolhido').innerHTML = `${avatar(p.nome, 'g', p.foto)}<div style="flex:1;min-width:0"><b>${esc(p.nome)}</b><span>${[p.data_nasc ? idadeDe(p.data_nasc) : '', tel || ''].filter(Boolean).map(esc).join(' · ')}</span></div>
         <button type="button" class="btn-link" onclick="AGENDA.trocarPaciente()">Trocar</button>`;
     }
   }

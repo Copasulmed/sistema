@@ -60,7 +60,7 @@ const CMD = (() => {
     const nq = normal(q);
     const lista = acoes().filter(a => !nq || normal(a.rotulo + ' ' + (a.detalhe || '')).includes(nq));
     // Sem busca: mostra os pacientes abertos por último.
-    const recentes = !q ? INICIO.lerRecentes().slice(0, 5).map(p => ({ grupo: 'Abertos recentemente', rotulo: p.nome, avatar: p.nome, acao: () => FICHA.abrir(p.id) })) : [];
+    const recentes = !q ? INICIO.lerRecentes().slice(0, 5).map(p => ({ grupo: 'Abertos recentemente', rotulo: p.nome, avatar: p.nome, foto: p.foto, acao: () => FICHA.abrir(p.id) })) : [];
     itens = [...recentes, ...lista];
     sel = 0;
     render();
@@ -71,7 +71,7 @@ const CMD = (() => {
         try {
           const ps = await DB.pacientes.listar(q, 7);
           if (meu !== pedido) return;
-          const pacs = ps.map(p => ({ grupo: 'Pacientes', rotulo: p.nome, avatar: p.nome,
+          const pacs = ps.map(p => ({ grupo: 'Pacientes', rotulo: p.nome, avatar: p.nome, foto: p.foto,
             detalhe: [p.data_nasc ? idadeDe(p.data_nasc) : '', p.cpf ? fmtCpf(p.cpf) : '', p.convenio || ''].filter(Boolean).join(' · '),
             acao: () => FICHA.abrir(p.id) }));
           itens = [...pacs, ...lista];
@@ -90,7 +90,7 @@ const CMD = (() => {
       if (it.grupo !== grupo) { grupo = it.grupo; h += `<div class="cmd-grupo">${esc(grupo)}</div>`; }
       h += `<button type="button" role="option" class="cmd-item${i === sel ? ' sel' : ''}" aria-selected="${i === sel}" data-i="${i}"
               onmousemove="CMD.marcar(${i})" onclick="CMD.executar(${i})">
-        ${it.avatar ? avatar(it.avatar, 'p') : `<span class="cmd-ico"><i class="ti ti-${it.ico}"></i></span>`}
+        ${it.avatar ? avatar(it.avatar, 'p', it.foto) : `<span class="cmd-ico"><i class="ti ti-${it.ico}"></i></span>`}
         <span class="cmd-rot">${esc(it.rotulo)}</span>
         ${it.detalhe ? `<span class="cmd-det">${esc(it.detalhe)}</span>` : ''}
       </button>`;

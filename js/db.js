@@ -118,7 +118,7 @@ const DB = (() => {
           .filter(p => !q || (porCpf ? (p.cpf||'').startsWith(soDig(q)) : normal(p.nome).includes(normal(q))))
           .sort((a,b) => a.nome.localeCompare(b.nome, 'pt-BR')).slice(0, limite);
       }
-      let qy = sb.from('pacientes').select('id,nome,cpf,data_nasc,telefone,whatsapp,convenio').order('nome').limit(limite);
+      let qy = sb.from('pacientes').select('id,nome,cpf,data_nasc,telefone,whatsapp,convenio,foto').order('nome').limit(limite);
       if (q) qy = porCpf ? qy.like('cpf', soDig(q) + '%') : qy.ilike('nome', '%' + escLike(q) + '%');
       return r(await qy);
     },
@@ -188,7 +188,7 @@ const DB = (() => {
           .map(a => ({ ...a, paciente: ps.find(p => p.id === a.paciente_id) || null }))
           .sort((a,b) => a.inicio.localeCompare(b.inicio));
       }
-      let qy = sb.from('agendamentos').select('*, paciente:pacientes(id,nome,telefone,whatsapp,data_nasc)')
+      let qy = sb.from('agendamentos').select('*, paciente:pacientes(id,nome,telefone,whatsapp,data_nasc,foto)')
         .gte('inicio', deISO).lt('inicio', ateISO).order('inicio');
       if (medicoId) qy = qy.eq('medico_id', medicoId);
       return r(await qy);
@@ -230,6 +230,20 @@ const DB = (() => {
       const { signedUrl } = r(await sb.storage.from(BUCKET).createSignedUrl(caminho, 3600));
       urlCache[caminho] = { url: signedUrl, ate: Date.now() + 50 * 60000 };
       return signedUrl;
+    },
+    // Vários links de uma vez (fotos dos pacientes nas listas): um pedido só.
+    async urls(caminhos){
+      const res = {}, faltam = [];
+      caminhos.forEach(c => {
+        if (!online) { res[c] = localStorage.getItem(PFX + 'arq:' + c) || ''; return; }
+        const x = urlCache[c];
+        if (x && x.ate > Date.now()) res[c] = x.url; else faltam.push(c);
+      });
+      if (faltam.length) {
+        const l = r(await sb.storage.from(BUCKET).createSignedUrls(faltam, 3600));
+        l.forEach(o => { if (o.signedUrl) { res[o.path] = o.signedUrl; urlCache[o.path] = { url: o.signedUrl, ate: Date.now() + 50 * 60000 }; } });
+      }
+      return res;
     },
     async excluir(caminhos){
       if (!caminhos.length) return;

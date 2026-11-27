@@ -31,10 +31,29 @@ function esqueleto(linhas = 5, colunas = 4){
     `<tr>${Array.from({ length: colunas }, (_, i) => `<td><span class="sk" style="width:${i === 0 ? 70 : 40 + (i * 13) % 35}%"></span></td>`).join('')}</tr>`).join('')}</tbody></table>`;
 }
 // Avatar com iniciais; a cor sai do nome (sempre a mesma para a mesma pessoa).
-function avatar(nome, classe = ''){
+function avatar(nome, classe = '', foto = null){
   let h = 0; for (const c of String(nome || '')) h = (h * 31 + c.charCodeAt(0)) % 360;
-  return `<span class="avatar ${classe}" style="--h:${h}" aria-hidden="true">${esc(iniciais(nome))}</span>`;
+  return `<span class="avatar ${classe}" style="--h:${h}" aria-hidden="true"${foto ? ` data-foto="${esc(foto)}"` : ''}>${esc(iniciais(nome))}</span>`;
 }
+// Avatares com foto do paciente: qualquer avatar com data-foto que aparecer na
+// tela ganha a imagem (links temporários pedidos em lote, um pedido por vez).
+const FOTOS_AVATAR = (() => {
+  let agendado = null;
+  function carregar(){
+    agendado = null;
+    const els = Array.from(document.querySelectorAll('.avatar[data-foto]:not([data-ok])'));
+    if (!els.length || typeof DB === 'undefined') return;
+    els.forEach(e => e.dataset.ok = '1');
+    const caminhos = [...new Set(els.map(e => e.dataset.foto))];
+    DB.arquivos.urls(caminhos).then(m => els.forEach(e => {
+      const u = m[e.dataset.foto]; if (!u) return;
+      e.style.backgroundImage = `url('${u}')`; e.classList.add('tem');
+    })).catch(() => {});
+  }
+  new MutationObserver(() => { if (!agendado) agendado = setTimeout(carregar, 60); })
+    .observe(document.documentElement, { childList: true, subtree: true });
+  return { carregar };
+})();
 function carregando(on){ document.getElementById('carregando').hidden = !on; }
 function mascaraCpf(inp){
   const d = inp.value.replace(/\D/g,'').slice(0,11);
@@ -264,7 +283,7 @@ const FICHA = (() => {
       box.innerHTML = ps.length ? `<table class="tabela clicavel">
         <thead><tr><th>Nome</th><th>Nascimento</th><th>CPF</th><th>Contato</th><th>Convênio</th></tr></thead>
         <tbody>${ps.map(p => `<tr onclick="FICHA.abrir('${p.id}')">
-          <td class="forte"><span class="com-avatar">${avatar(p.nome)}${esc(p.nome)}</span></td>
+          <td class="forte"><span class="com-avatar">${avatar(p.nome, '', p.foto)}${esc(p.nome)}</span></td>
           <td class="num">${p.data_nasc ? fmtData(p.data_nasc) + ' <span class="suave">' + esc(idadeDe(p.data_nasc)) + '</span>' : '<span class="suave">—</span>'}</td>
           <td class="num">${p.cpf ? fmtCpf(p.cpf) : '<span class="suave">—</span>'}</td>
           <td class="num">${esc(p.whatsapp || p.telefone || '') || '<span class="suave">—</span>'}</td>
@@ -455,6 +474,7 @@ const FICHA = (() => {
     const caminho = await DB.fotoPaciente.definir(atual, blob, APP.eu.clinica_id || 'demo');
     atual.foto = caminho;
     mostrarFoto(atual);
+    INICIO.lembrar(atual);
   }
   // Anamnese: abre o QR code; as imagens que chegam entram como se tivessem sido escolhidas aqui.
   function fotosCelular(){ if (atual?.id) CELULAR.abrir(atual, 'anamnese'); }

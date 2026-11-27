@@ -66,7 +66,7 @@ const INICIO = (() => {
         return `<li class="${estado}">
           <div class="hj-hora"><b>${hhmm(ini)}</b><span>${a.duracao_min} min</span></div>
           <span class="hj-cor" style="background:${esc(m?.cor || 'var(--acento)')}"></span>
-          <div class="hj-quem">${avatar(a.paciente?.nome)}<div><b>${esc(a.paciente?.nome || 'Paciente')}</b>
+          <div class="hj-quem">${avatar(a.paciente?.nome, '', a.paciente?.foto)}<div><b>${esc(a.paciente?.nome || 'Paciente')}</b>
             <span>${esc([a.tipo, meus ? '' : m?.nome, a.observacao].filter(Boolean).join(' · ') || '—')}</span></div></div>
           ${estado === 'agora' ? '<span class="selo">agora</span>' : ''}
           <button type="button" class="btn sec peq" onclick="FICHA.abrir('${a.paciente_id}')">Ficha</button>
@@ -82,7 +82,7 @@ const INICIO = (() => {
   function lembrar(p){
     try {
       const l = JSON.parse(localStorage.getItem(chaveRecentes()) || '[]').filter(x => x.id !== p.id);
-      l.unshift({ id: p.id, nome: p.nome, quando: Date.now() });
+      l.unshift({ id: p.id, nome: p.nome, foto: p.foto || null, quando: Date.now() });
       localStorage.setItem(chaveRecentes(), JSON.stringify(l.slice(0, 8)));
     } catch {}
   }
@@ -90,7 +90,7 @@ const INICIO = (() => {
   function recentes(){
     const l = lerRecentes();
     el('hj-recentes').innerHTML = l.length ? `<ul class="hj-rec">${l.map(p => `
-      <li><button type="button" onclick="FICHA.abrir('${p.id}')">${avatar(p.nome)}<span class="nome">${esc(p.nome)}</span>
+      <li><button type="button" onclick="FICHA.abrir('${p.id}')">${avatar(p.nome, '', p.foto)}<span class="nome">${esc(p.nome)}</span>
         <small>${tempoAtras(p.quando)}</small></button></li>`).join('')}</ul>`
       : `<div class="vazio">As fichas que você abrir aparecem aqui.</div>`;
   }
