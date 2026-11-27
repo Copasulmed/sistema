@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="robots" content="noindex">
+  <title>Enviar foto</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+  <style>
+    :root { --acento: #175e5f; --acento-esc: #0f4647; --tinta: #1b2326; --tinta-2: #55616a; --linha: #dfe3e2; --fundo: #f4f4f2; --ok: #1f7a4a; --erro: #b3261e; }
+    * { box-sizing: border-box; }
+    html, body { margin: 0; background: var(--fundo); color: var(--tinta); font: 16px/1.45 'IBM Plex Sans', system-ui, sans-serif; -webkit-text-size-adjust: 100%; }
+    main { max-width: 480px; margin: 0 auto; padding: 22px 18px calc(28px + env(safe-area-inset-bottom)); }
+    .marca { font-size: 13px; color: var(--tinta-2); letter-spacing: .02em; }
+    h1 { font-size: 22px; margin: 4px 0 2px; }
+    .sub { color: var(--tinta-2); margin: 0 0 18px; font-size: 15px; }
+    .cartao { background: #fff; border: 1px solid var(--linha); border-radius: 10px; padding: 18px; }
+    .btn { display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; min-height: 54px; border-radius: 8px; border: 1px solid var(--acento);
+           background: var(--acento); color: #fff; font: 600 17px 'IBM Plex Sans', sans-serif; cursor: pointer; }
+    .btn:active { background: var(--acento-esc); }
+    .btn.sec { background: #fff; color: var(--acento); margin-top: 10px; }
+    .btn svg { width: 22px; height: 22px; }
+    input[type=file] { display: none; }
+    .fotos { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 16px; }
+    .fotos:empty { display: none; }
+    .ft { position: relative; aspect-ratio: 1; border-radius: 6px; background: #e8ebea center/cover; overflow: hidden; }
+    .ft span { position: absolute; left: 0; right: 0; bottom: 0; padding: 3px 6px; font-size: 12px; font-weight: 600; color: #fff; background: rgba(0,0,0,.55); }
+    .ft.ok span { background: var(--ok); }
+    .ft.erro span { background: var(--erro); }
+    .aviso { margin-top: 16px; font-size: 14px; color: var(--tinta-2); }
+    .tempo { font-variant-numeric: tabular-nums; }
+    .fim { text-align: center; padding: 30px 18px; }
+    .fim h1 { font-size: 20px; }
+  </style>
+</head>
+<body>
+  <main id="app">
+    <div class="marca">Sistema da clínica</div>
+    <p class="sub">Carregando…</p>
+  </main>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="js/config.js"></script>
+  <script src="js/foto-celular.js"></script>
+</body>
+</html>

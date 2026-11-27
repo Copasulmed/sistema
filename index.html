@@ -182,8 +182,11 @@
         <button type="button" class="voltar" onclick="FICHA.lista()"><i class="ti ti-chevron-left"></i>Pacientes</button>
         <div class="faixa-pac">
           <div class="faixa-id">
-            <h1 id="fc-titulo">Ficha</h1>
-            <dl id="fc-meta" class="meta"></dl>
+            <button type="button" id="fc-foto" class="fc-foto" onclick="FICHA.abrirFoto()" title="Foto do paciente (pelo celular ou do computador)" hidden></button>
+            <div class="faixa-txt">
+              <h1 id="fc-titulo">Ficha</h1>
+              <dl id="fc-meta" class="meta"></dl>
+            </div>
           </div>
           <div id="fc-acoes" class="pag-acoes">
             <button type="button" class="btn sec" onclick="FICHA.agendar()">Agendar</button>
@@ -254,6 +257,7 @@
           <div id="fc-anam-fotos" class="fotos" hidden></div>
           <div class="acoes">
             <label class="btn sec">Imagens<input type="file" accept="image/*" multiple hidden onchange="FICHA.adicionarFotos(this)"></label>
+            <button type="button" class="btn sec" onclick="FICHA.fotosCelular()" title="Abre um QR code para enviar fotos pelo celular"><i class="ti ti-device-mobile"></i>Pelo celular</button>
             <button type="button" class="btn" id="fc-anam-btn" onclick="FICHA.salvarAnamnese()">Salvar anamnese</button>
             <button type="button" class="btn sec" id="fc-anam-cancelar" onclick="FICHA.cancelarEdicao()" hidden>Cancelar edição</button>
           </div>
@@ -478,6 +482,35 @@
     </form>
   </dialog>
 
+  <dialog id="cel-modal" class="modal" onclose="CELULAR.fechar(true)">
+    <form method="dialog" onsubmit="return false">
+      <div class="modal-hdr"><div><h2 id="cel-titulo">Fotos pelo celular</h2><span id="cel-sub" class="sub"></span></div>
+        <button type="button" class="btn-x" onclick="CELULAR.fechar()"><i class="ti ti-x"></i></button></div>
+      <div class="cel-corpo">
+        <div class="cel-qr-box">
+          <div id="cel-qr" class="cel-qr"></div>
+          <div id="cel-tempo" class="cel-tempo"></div>
+          <button type="button" id="cel-novo" class="btn sec peq" onclick="CELULAR.novoCodigo()" hidden>Gerar outro código</button>
+        </div>
+        <div class="cel-info">
+          <p id="cel-passo"></p>
+          <label>Ou envie o link para o celular
+            <div class="cel-link"><input id="cel-link" readonly onclick="this.select()"><button type="button" class="btn sec" onclick="CELULAR.copiar()">Copiar</button></div>
+          </label>
+          <p class="nota">O link vale 15 minutos, só para este paciente, e só serve para enviar fotos. Quem tiver o link não vê nenhum dado do sistema.</p>
+        </div>
+      </div>
+      <div id="cel-status" class="cel-status"></div>
+      <div id="cel-recebidas" class="fotos"></div>
+      <div class="modal-acoes">
+        <label id="cel-pc" class="btn sec">Escolher arquivo do computador<input type="file" accept="image/*" hidden onchange="CELULAR.doComputador(this)"></label>
+        <button type="button" id="cel-remover" class="btn sec perigo" onclick="CELULAR.remover()">Remover foto</button>
+        <span style="flex:1"></span>
+        <button type="button" class="btn" onclick="CELULAR.fechar()">Concluir</button>
+      </div>
+    </form>
+  </dialog>
+
   <dialog id="cmd" class="cmd" aria-label="Buscar">
     <div class="cmd-busca"><i class="ti ti-search"></i>
       <input id="cmd-q" autocomplete="off" placeholder="Buscar paciente por nome ou CPF, ou digite uma ação" oninput="CMD.filtrar()" onkeydown="CMD.tecla(event)">
@@ -503,6 +536,8 @@
   <script src="js/inicio.js"></script>
   <script src="js/comandos.js"></script>
   <script src="js/editor-frases.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js"></script>
+  <script src="js/celular.js"></script>
   <script src="js/app.js"></script>
 </body>
 </html>

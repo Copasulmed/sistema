@@ -563,3 +563,37 @@ kbd { font-family: inherit; font-size: 11px; font-weight: 500; color: var(--tint
 .eq-acesso-ok { margin-top: 12px; padding: 12px 14px; border: 1px solid var(--acento-borda); background: var(--acento-claro); border-radius: var(--raio-p); font-size: 13.5px; }
 .eq-acesso-ok pre { margin: 8px 0 10px; padding: 10px 12px; background: var(--papel); border: 1px solid var(--linha); border-radius: var(--raio-p);
   font-family: inherit; font-size: 13px; white-space: pre-wrap; color: var(--tinta); }
+
+/* foto do paciente na ficha */
+.faixa-id { display: flex; gap: 18px; align-items: center; min-width: 0; }
+.faixa-txt { min-width: 0; }
+.fc-foto { position: relative; flex-shrink: 0; width: 76px; height: 76px; border-radius: 50%; border: 1px solid var(--linha); padding: 0; cursor: pointer;
+  background: var(--fundo) center / cover no-repeat; display: flex; align-items: center; justify-content: center;
+  font: 600 24px var(--fonte, inherit); color: hsl(var(--h, 170) 30% 32%); background-color: hsl(var(--h, 170) 30% 92%); }
+.fc-foto.tem { color: transparent; }
+.fc-foto::after { content: ""; position: absolute; right: -2px; bottom: -2px; width: 26px; height: 26px; border-radius: 50%; border: 2px solid var(--papel);
+  background: var(--acento-btn, #175e5f) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 7h1a2 2 0 0 0 2-2a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1a2 2 0 0 0 2 2h1a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2'/%3E%3Ccircle cx='12' cy='13' r='3'/%3E%3C/svg%3E") center / 14px no-repeat; }
+.fc-foto:hover { box-shadow: 0 0 0 3px var(--acento-claro, #e3efee); }
+:root[data-tema="escuro"] .fc-foto { background-color: hsl(var(--h, 170) 22% 22%); color: hsl(var(--h, 170) 45% 80%); }
+:root[data-tema="escuro"] .fc-foto.tem { color: transparent; }
+
+/* janela do QR code */
+.cel-corpo { display: grid; grid-template-columns: 210px minmax(0, 1fr); gap: 20px; align-items: start; }
+.cel-qr-box { display: flex; flex-direction: column; align-items: center; gap: 8px; }
+.cel-qr { width: 210px; height: 210px; background: #fff; border: 1px solid var(--linha); border-radius: var(--raio-p); padding: 6px; }
+.cel-qr svg { width: 100%; height: 100%; display: block; }
+.cel-qr.vencido { opacity: .15; }
+.cel-qr-vazio { height: 100%; display: flex; align-items: center; justify-content: center; text-align: center; color: var(--tinta-3); font-size: 13px; }
+.cel-qr-vazio.erro { color: var(--perigo, #b3261e); }
+.cel-tempo { font-size: 12.5px; color: var(--tinta-3); font-variant-numeric: tabular-nums; }
+.cel-info p { margin: 0 0 12px; }
+.cel-link { display: flex; gap: 6px; margin-top: 4px; }
+.cel-link input { flex: 1; min-width: 0; font-size: 12.5px; color: var(--tinta-2); }
+.cel-status { font-size: 14px; color: var(--tinta-2); }
+.cel-status:empty { display: none; }
+#cel-recebidas:empty { display: none; }
+#cel-recebidas .foto { cursor: default; }
+.cel-perfil { display: flex; gap: 16px; align-items: center; }
+.cel-perfil .foto.g { width: 120px; height: 120px; border-radius: 50%; }
+.cel-perfil .acoes { margin-top: 10px; }
+@media (max-width: 640px) { .cel-corpo { grid-template-columns: 1fr; } .cel-qr-box { order: -1; } }
