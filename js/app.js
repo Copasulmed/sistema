@@ -695,6 +695,7 @@ const AJUSTES = (() => {
     el('eq-cor').value = m.cor || '#2a6fb0';
     el('eq-modelo-venoso').checked = (m.modelos_laudo || []).includes('venoso_mmii');
     papelMudou();
+    mostrarAcesso(m);
     el('eq-form').scrollIntoView({ behavior: 'smooth', block: 'center' });
   }
   function papelMudou(){ el('eq-so-medico').hidden = el('eq-papel').value !== 'medico'; }
@@ -713,16 +714,78 @@ const AJUSTES = (() => {
     }
     try {
       carregando(true);
-      await DB.equipe.salvar(m);
+      const salvo = await DB.equipe.salvar(m);
       await APP.recarregarEquipe();
-      listarEquipe(); fecharMembro();
-      toast(m.id ? 'Cadastro atualizado.' : `${m.nome} cadastrado(a).` + (DB.online ? ' Agora crie o login com este e-mail no Supabase.' : ''));
+      listarEquipe();
+      if (m.id) { fecharMembro(); toast('Cadastro atualizado.'); }
+      else {
+        // Cadastro novo: o formulário continua aberto para criar o acesso.
+        abrirMembro(APP.equipe.find(x => x.id === salvo.id) || salvo);
+        gerarSenha();
+        toast(`${m.nome} cadastrado(a). Agora clique em “Criar acesso”.`);
+      }
     } catch (err) { toast('Erro ao salvar: ' + (/duplicate key/.test(err.message) ? 'este e-mail já está na equipe.' : err.message), 'err'); }
     finally { carregando(false); }
   }
 
+  // ── acesso (login) do membro ──
+  function mostrarAcesso(m){
+    el('eq-acesso').hidden = !m.id;
+    el('eq-acesso-ok').hidden = true;
+    el('eq-senha').value = '';
+    if (!m.id) return;
+    const tem = !!m.user_id;
+    el('eq-acesso-status').textContent = tem
+      ? 'Já tem acesso ao sistema. Se esqueceu a senha, gere uma nova e clique em “Redefinir senha”.'
+      : `Ainda sem acesso. Defina uma senha provisória e clique em “Criar acesso”: o login (${m.email}) é criado já confirmado.`;
+    el('eq-acesso-btn').textContent = tem ? 'Redefinir senha' : 'Criar acesso';
+  }
+  // Senha legível (sem 0/O, 1/l/I) para passar por mensagem.
+  function gerarSenha(){
+    const letras = 'abcdefghjkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+    const n = new Uint32Array(10); crypto.getRandomValues(n);
+    el('eq-senha').value = Array.from(n, x => letras[x % letras.length]).join('');
+  }
+  async function criarAcesso(){
+    const m = membroEditando; if (!m?.id) return;
+    const senha = el('eq-senha').value.trim();
+    if (senha.length < 8) { toast('A senha provisória precisa ter pelo menos 8 caracteres. Use “Gerar senha”.', 'err'); return; }
+    if (m.user_id && !confirm(`Trocar a senha de ${m.nome}? A senha atual deixa de funcionar.`)) return;
+    try {
+      carregando(true);
+      const r = await DB.equipe.criarAcesso(m.id, senha);
+      await APP.recarregarEquipe();
+      listarEquipe();
+      membroEditando = APP.equipe.find(x => x.id === m.id) || m;
+      mostrarAcesso(membroEditando);
+      const endereco = location.origin + location.pathname;
+      const msg = `Acesso ao sistema da clínica\nEndereço: ${endereco}\nE-mail: ${m.email}\nSenha provisória: ${senha}\n\nNo primeiro acesso, troque a senha em Configurações > Meu perfil.`;
+      el('eq-acesso-ok').innerHTML = `<b>${esc(r?.mensagem || 'Pronto.')}</b> Envie estes dados para a pessoa:
+        <pre id="eq-msg">${esc(msg)}</pre>
+        <button type="button" class="btn sec peq" onclick="navigator.clipboard.writeText(document.getElementById('eq-msg').innerText).then(() => toast('Mensagem copiada.'))">Copiar mensagem</button>`;
+      el('eq-acesso-ok').hidden = false;
+      toast(r?.mensagem || 'Acesso criado.');
+    } catch (err) { toast('Não foi possível criar o acesso: ' + err.message, 'err'); }
+    finally { carregando(false); }
+  }
+
+  // ── minha senha ──
+  async function trocarSenha(){
+    if (!DB.online) { toast('No modo demonstração não há senha.', 'err'); return; }
+    const a = el('mp-senha1').value, b = el('mp-senha2').value;
+    if (a.length < 8) { toast('A senha precisa ter pelo menos 8 caracteres.', 'err'); return; }
+    if (a !== b) { toast('As duas senhas não são iguais.', 'err'); return; }
+    try {
+      carregando(true);
+      await DB.auth.novaSenha(a);
+      el('mp-senha1').value = el('mp-senha2').value = '';
+      toast('Senha alterada.');
+    } catch (err) { toast('Erro ao alterar a senha: ' + err.message, 'err'); }
+    finally { carregando(false); }
+  }
+
   return { aba, carregar, carregarAssinatura, removerAssinatura, salvarPerfil, carregarImgClinica, removerImgClinica, salvarClinica, testarImpressao,
-           novoMembro, editarMembro, papelMudou, fecharMembro, salvarMembro };
+           novoMembro, editarMembro, papelMudou, fecharMembro, salvarMembro, gerarSenha, criarAcesso, trocarSenha };
 })();
 
 document.addEventListener('DOMContentLoaded', APP.iniciar);

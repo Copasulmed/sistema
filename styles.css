@@ -555,3 +555,11 @@ kbd { font-family: inherit; font-size: 11px; font-weight: 500; color: var(--tint
 @media (max-width: 1000px) { .fe-grade { grid-template-columns: 1fr; } .fe-lado { position: static; max-height: 320px; } }
 #fe-editor .grade-pac { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 #fe-editor .col-2 { grid-column: span 1; }
+
+/* acesso do membro */
+.eq-acesso-linha { display: flex; gap: 8px; align-items: flex-end; flex-wrap: wrap; }
+.eq-acesso-linha label { flex: 1; min-width: 200px; }
+.eq-acesso-linha input { font-variant-numeric: tabular-nums; letter-spacing: .03em; }
+.eq-acesso-ok { margin-top: 12px; padding: 12px 14px; border: 1px solid var(--acento-borda); background: var(--acento-claro); border-radius: var(--raio-p); font-size: 13.5px; }
+.eq-acesso-ok pre { margin: 8px 0 10px; padding: 10px 12px; background: var(--papel); border: 1px solid var(--linha); border-radius: var(--raio-p);
+  font-family: inherit; font-size: 13px; white-space: pre-wrap; color: var(--tinta); }

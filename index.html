@@ -373,6 +373,12 @@
           </div>
         </div>
         <div class="acoes"><button type="button" class="btn" onclick="AJUSTES.salvarPerfil()">Salvar perfil</button></div>
+        <div class="sec-form">Senha</div>
+        <div class="grade-pac">
+          <label class="col-2">Nova senha<input type="password" id="mp-senha1" autocomplete="new-password" minlength="8"></label>
+          <label class="col-2">Repita a nova senha<input type="password" id="mp-senha2" autocomplete="new-password"></label>
+        </div>
+        <div class="acoes"><button type="button" class="btn sec" onclick="AJUSTES.trocarSenha()">Alterar senha</button></div>
       </div>
 
       <div id="cfg-admin">
@@ -396,8 +402,18 @@
               <label>CRM<input id="eq-crm"></label>
               <label class="check-lbl"><input type="checkbox" id="eq-modelo-venoso"> Laudo por frases: Doppler venoso MMII</label>
             </div>
-            <p class="nota">Secretária vê agenda e cadastro dos pacientes; não vê anamnese, resumo clínico nem laudos.
-              Depois de salvar, crie o login com o mesmo e-mail no Supabase (Authentication &gt; Users &gt; Add user). No primeiro acesso o sistema liga os dois.</p>
+            <p class="nota">Secretária vê agenda e cadastro dos pacientes; não vê anamnese, resumo clínico, receitas nem laudos.
+              Depois de salvar, crie o acesso logo abaixo.</p>
+            <div id="eq-acesso" class="eq-acesso" hidden>
+              <div class="sec-form">Acesso ao sistema</div>
+              <p id="eq-acesso-status" class="nota"></p>
+              <div class="eq-acesso-linha">
+                <label>Senha provisória<input id="eq-senha" autocomplete="new-password" spellcheck="false"></label>
+                <button type="button" class="btn sec" onclick="AJUSTES.gerarSenha()">Gerar senha</button>
+                <button type="button" class="btn" id="eq-acesso-btn" onclick="AJUSTES.criarAcesso()">Criar acesso</button>
+              </div>
+              <div id="eq-acesso-ok" class="eq-acesso-ok" hidden></div>
+            </div>
             <div class="acoes">
               <button type="button" class="btn" onclick="AJUSTES.salvarMembro()">Salvar</button>
               <button type="button" class="btn sec" onclick="AJUSTES.fecharMembro()">Cancelar</button>

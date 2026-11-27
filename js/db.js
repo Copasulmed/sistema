@@ -78,6 +78,19 @@ const DB = (() => {
       const eu = await equipe.eu();
       return r(await sb.from('membros').insert({ ...campos, clinica_id: eu.clinica_id }).select('*').single());
     },
+    // Administrador: cria o login do membro (ou redefine a senha) pela Edge
+    // Function "criar-acesso" (supabase/functions/criar-acesso).
+    async criarAcesso(membroId, senha){
+      if (!online) { lSalvar('membros', { id: membroId, user_id: 'demo-' + membroId }); return { ok: true, mensagem: 'Acesso criado (demonstração).' }; }
+      const { data, error } = await sb.functions.invoke('criar-acesso', { body: { membro_id: membroId, senha } });
+      if (error) {
+        let msg = error.message;
+        try { const j = await error.context.json(); if (j?.erro) msg = j.erro; } catch {}
+        if (/Failed to send|Failed to fetch|not found|404/i.test(msg)) msg = 'A função "criar-acesso" ainda não foi instalada no Supabase.';
+        throw new Error(msg);
+      }
+      return data;
+    },
     // Cada um: os próprios dados de assinatura.
     async salvarMeu(p){
       if (!online) return lSalvar('membros', { id: DEMO_EU, nome: p.nome, crm: p.crm, especialidade: p.especialidade, assinatura: p.assinatura, cor: p.cor });
