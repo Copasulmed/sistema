@@ -239,6 +239,56 @@ const DB = (() => {
   };
 
   // ── receitas (só médicos) ──
+  // ── fotos pelo celular (QR code) ──
+  // O computador gera um código de 15 min para um paciente e um destino
+  // ('perfil' ou 'anamnese'); o celular abre foto.html?t=<código>, sem login,
+  // e grava em celular/<código>/. O computador busca, guarda e apaga.
+  const dataUrlParaBlob = d => fetch(d).then(x => x.blob());
+  const celular = {
+    async criar(pacienteId, destino, clinicaId, membroId){
+      if (!online) {
+        const token = uuid();
+        gravar('envios', [...ler('envios'), { token, paciente_id: pacienteId, destino, expira_em: new Date(Date.now() + 15 * 60000).toISOString() }]);
+        return token;
+      }
+      return r(await sb.from('envios_foto').insert({ clinica_id: clinicaId, paciente_id: pacienteId, destino, criado_por: membroId }).select('token').single()).token;
+    },
+    // Fotos que já chegaram: [{ caminho }], mais antigas primeiro.
+    async chegaram(token){
+      const pasta = `celular/${token}`;
+      if (!online) return Object.keys(localStorage).filter(k => k.startsWith(PFX + 'arq:' + pasta + '/')).sort().map(k => ({ caminho: k.slice((PFX + 'arq:').length) }));
+      const l = r(await sb.storage.from(BUCKET).list(pasta, { limit: 100, sortBy: { column: 'name', order: 'asc' } }));
+      return l.filter(o => o.name && !o.name.startsWith('.')).map(o => ({ caminho: `${pasta}/${o.name}` }));
+    },
+    async baixar(caminho){
+      if (!online) return dataUrlParaBlob(localStorage.getItem(PFX + 'arq:' + caminho));
+      return r(await sb.storage.from(BUCKET).download(caminho));
+    },
+    async encerrar(token){
+      if (!online) { gravar('envios', ler('envios').filter(e => e.token !== token)); return; }
+      r(await sb.from('envios_foto').delete().eq('token', token));
+    },
+  };
+
+  // ── foto do paciente (toda a equipe vê e troca) ──
+  const fotoPaciente = {
+    // Grava a nova foto (Blob) ou remove (null) e apaga a anterior.
+    async definir(paciente, blob, clinicaId){
+      let caminho = null;
+      if (blob) {
+        caminho = `${clinicaId}/fotos/${uuid()}.jpg`;
+        if (!online) {
+          const d = await new Promise(ok => { const f = new FileReader(); f.onload = () => ok(f.result); f.readAsDataURL(blob); });
+          localStorage.setItem(PFX + 'arq:' + caminho, d);
+        } else r(await sb.storage.from(BUCKET).upload(caminho, blob, { contentType: 'image/jpeg', upsert: false }));
+      }
+      if (!online) lSalvar('pacientes', { id: paciente.id, foto: caminho });
+      else r(await sb.from('pacientes').update({ foto: caminho, atualizado_em: agora() }).eq('id', paciente.id));
+      if (paciente.foto) await arquivos.excluir([paciente.foto]).catch(() => {});
+      return caminho;
+    },
+  };
+
   const receitas = {
     async doPaciente(pacienteId){
       if (!online) return ler('receitas').filter(x => x.paciente_id === pacienteId).sort((a,b) => b.data.localeCompare(a.data) || b.criado_em.localeCompare(a.criado_em));
@@ -306,5 +356,5 @@ const DB = (() => {
     async excluir(id){ if (!online) return lExcluir('laudos', id); r(await sb.from('laudos').delete().eq('id', id)); },
   };
 
-  return { online, auth, equipe, pacientes, clinico, anamneses, arquivos, receitas, agenda, modelos, laudos };
+  return { online, auth, equipe, pacientes, clinico, anamneses, arquivos, celular, fotoPaciente, receitas, agenda, modelos, laudos };
 })();

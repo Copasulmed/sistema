@@ -287,6 +287,8 @@ const FICHA = (() => {
       ['Contato', p.whatsapp || p.telefone],
     ];
     el('fc-meta').innerHTML = meta.map(([k, v]) => `<div><dt>${k}</dt><dd>${esc(v || '—')}</dd></div>`).join('');
+    el('fc-foto').hidden = novo;
+    if (!novo) mostrarFoto(p);
     el('fc-alerta').hidden = true;
     CAMPOS.forEach(c => { el('fc-' + c).value = c === 'cpf' ? fmtCpf(p.cpf) : (p[c] ?? ''); });
     // Ficha nova: só os dados. Existente: dados recolhidos, o resto aparece.
@@ -436,6 +438,28 @@ const FICHA = (() => {
     el('fc-anam-cancelar').hidden = true;
   }
 
+  // ── foto do paciente (pelo celular ou do computador) ──
+  function mostrarFoto(p){
+    const b = el('fc-foto');
+    let h = 0; for (const c of String(p.nome || '')) h = (h * 31 + c.charCodeAt(0)) % 360;
+    b.style.setProperty('--h', h);
+    b.textContent = iniciais(p.nome);
+    b.style.backgroundImage = ''; b.classList.remove('tem');
+    if (p.foto) DB.arquivos.url(p.foto).then(url => {
+      if (atual?.id !== p.id || !url) return;
+      b.style.backgroundImage = `url('${url}')`; b.classList.add('tem');
+    }).catch(() => {});
+  }
+  function abrirFoto(){ if (atual?.id) CELULAR.abrir(atual, 'perfil'); }
+  async function definirFoto(blob){
+    const caminho = await DB.fotoPaciente.definir(atual, blob, APP.eu.clinica_id || 'demo');
+    atual.foto = caminho;
+    mostrarFoto(atual);
+  }
+  // Anamnese: abre o QR code; as imagens que chegam entram como se tivessem sido escolhidas aqui.
+  function fotosCelular(){ if (atual?.id) CELULAR.abrir(atual, 'anamnese'); }
+  function receberFotos(lista){ fotosNovas.push(...lista); renderFotos(); }
+
   // ── imagens da anamnese ──
   async function adicionarFotos(inp){
     const arquivos = Array.from(inp.files); inp.value = '';
@@ -520,7 +544,8 @@ const FICHA = (() => {
   function novoLaudo(){ if (!atual?.id) return; APP.irPara('laudo', true); LAUDO.novoParaPaciente(atual); }
   function novaReceita(){ if (atual?.id) RECEITA.nova(atual); }
 
-  return { lista, buscar, novo, abrir, recarregar, salvarDados, excluirPaciente, salvarClinico, salvarAnamnese, editarAnamnese,
+  return { abrirFoto, definirFoto, fotosCelular, receberFotos,
+           lista, buscar, novo, abrir, recarregar, salvarDados, excluirPaciente, salvarClinico, salvarAnamnese, editarAnamnese,
            excluirAnamnese, cancelarEdicao, agendar, novoLaudo, novaReceita, adicionarFotos, removerFoto };
 })();
 
