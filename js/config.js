@@ -7,4 +7,8 @@
 const CONFIG = {
   SUPABASE_URL: 'https://rniastevmjmlaenobsaf.supabase.co',
   SUPABASE_ANON_KEY: 'sb_publishable_85qPLokgtBG3ZONgyCnpjw_AqDMNpVd',
+  // Nome da Edge Function que cria o acesso dos membros da equipe
+  // (código em supabase/functions/criar-acesso). No Supabase ela ficou
+  // publicada como "quick-action".
+  FUNCAO_ACESSO: 'quick-action',
 };

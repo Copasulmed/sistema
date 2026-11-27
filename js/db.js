@@ -82,11 +82,11 @@ const DB = (() => {
     // Function "criar-acesso" (supabase/functions/criar-acesso).
     async criarAcesso(membroId, senha){
       if (!online) { lSalvar('membros', { id: membroId, user_id: 'demo-' + membroId }); return { ok: true, mensagem: 'Acesso criado (demonstração).' }; }
-      const { data, error } = await sb.functions.invoke('criar-acesso', { body: { membro_id: membroId, senha } });
+      const { data, error } = await sb.functions.invoke(CONFIG.FUNCAO_ACESSO || 'criar-acesso', { body: { membro_id: membroId, senha } });
       if (error) {
         let msg = error.message;
         try { const j = await error.context.json(); if (j?.erro) msg = j.erro; } catch {}
-        if (/Failed to send|Failed to fetch|not found|404/i.test(msg)) msg = 'A função "criar-acesso" ainda não foi instalada no Supabase.';
+        if (/Failed to send|Failed to fetch|not found|404/i.test(msg)) msg = `A função "${CONFIG.FUNCAO_ACESSO || 'criar-acesso'}" não foi encontrada no Supabase.`;
         throw new Error(msg);
       }
       return data;
