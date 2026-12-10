@@ -66,6 +66,8 @@
         <button id="nav-laudo" onclick="APP.irPara('laudo')" hidden><i class="ti ti-file-plus"></i><span>Novo laudo</span></button>
         <button id="nav-laudos" onclick="APP.irPara('laudos')" hidden><i class="ti ti-files"></i><span>Laudos salvos</span></button>
         <button id="nav-frases" onclick="APP.irPara('frases')" hidden><i class="ti ti-text-plus"></i><span>Frases do laudo</span></button>
+        <span class="lat-grupo" id="nav-grupo-plastica" hidden>Cirurgia plástica</span>
+        <button id="nav-termos" onclick="APP.irPara('termos')" hidden><i class="ti ti-file-certificate"></i><span>Termos de consentimento</span></button>
         <span class="lat-grupo">Sistema</span>
         <button id="nav-config" onclick="APP.irPara('config')"><i class="ti ti-settings"></i><span>Configurações</span></button>
       </nav>
@@ -192,6 +194,7 @@
             <button type="button" class="btn sec" onclick="FICHA.agendar()">Agendar</button>
             <button type="button" class="btn sec" id="fc-btn-receita" onclick="FICHA.novaReceita()">Receita</button>
             <button type="button" class="btn sec" id="fc-btn-laudo" onclick="FICHA.novoLaudo()">Novo laudo</button>
+            <button type="button" class="btn sec" id="fc-btn-plastica" onclick="FICHA.cirurgiaPlastica()" hidden><i class="ti ti-clipboard-list"></i>Cirurgia plástica</button>
             <button type="button" class="btn sec perigo" id="fc-btn-excluir" onclick="FICHA.excluirPaciente()" title="Excluir ficha"><i class="ti ti-trash"></i></button>
           </div>
           <div id="fc-alerta" class="alerta-alergia" hidden></div>
@@ -351,6 +354,124 @@
     </main>
 
     <!-- ── CONFIGURAÇÕES ── -->
+    <!-- ═══ Cirurgia plástica: ficha, desenhos, fotos e exames, termos (por paciente) ═══ -->
+    <main id="tela-plastica" class="conteudo largo" hidden>
+      <button type="button" class="voltar" onclick="PLASTICA.voltar()"><i class="ti ti-chevron-left"></i>Ficha do paciente</button>
+      <header class="pag-cab"><div><h1>Cirurgia plástica</h1><p class="sub" id="pl-pac"></p></div></header>
+      <div class="subabas" role="tablist">
+        <button type="button" role="tab" id="pl-ab-ficha" onclick="PLASTICA.aba('ficha')"><i class="ti ti-clipboard-list"></i> Ficha</button>
+        <button type="button" role="tab" id="pl-ab-desenhos" onclick="PLASTICA.aba('desenhos')"><i class="ti ti-brush"></i> Desenhos</button>
+        <button type="button" role="tab" id="pl-ab-fotos" onclick="PLASTICA.aba('fotos')"><i class="ti ti-photo"></i> Fotos e exames</button>
+        <button type="button" role="tab" id="pl-ab-termos" onclick="PLASTICA.aba('termos')"><i class="ti ti-file-certificate"></i> Termos</button>
+      </div>
+
+      <!-- Ficha estruturada -->
+      <div id="pl-ficha" class="pl-grade">
+        <div id="pl-form" class="pl-form"></div>
+        <aside class="pl-lado">
+          <div class="card pl-progresso">
+            <div class="pl-prog-tit"><b id="pl-prog-num">0%</b> preenchido</div>
+            <div class="pl-barra"><span id="pl-prog-barra"></span></div>
+            <div id="pl-falta" class="pl-falta"></div>
+            <div class="pl-acoes">
+              <button type="button" class="btn" onclick="PLASTICA.salvarFicha()">Salvar ficha</button>
+              <button type="button" class="btn sec" onclick="PLASTICA.verTexto()">Ver texto</button>
+              <button type="button" class="btn sec" onclick="PLASTICA.novaFicha()">Nova ficha</button>
+            </div>
+            <p class="nota" id="pl-ficha-info"></p>
+          </div>
+          <div class="card">
+            <div class="card-hdr"><h2>Fichas deste paciente</h2></div>
+            <div id="pl-fichas"></div>
+          </div>
+        </aside>
+      </div>
+
+      <!-- Desenhos -->
+      <div id="pl-desenhos" hidden>
+        <div class="card">
+          <div class="card-hdr"><h2>Novo desenho</h2><span class="sub">Escolha o contorno e desenhe com o mouse, a caneta ou o dedo.</span></div>
+          <div id="pl-modelos-desenho" class="pl-modelos"></div>
+        </div>
+        <div class="card">
+          <div class="card-hdr"><h2>Desenhos salvos</h2></div>
+          <div id="pl-lista-desenhos" class="pl-galeria"></div>
+        </div>
+      </div>
+
+      <!-- Fotos e exames -->
+      <div id="pl-fotos" hidden>
+        <div class="card">
+          <div class="card-hdr"><h2>Fotos</h2><span class="sub">Organizadas por momento e região.</span></div>
+          <div class="pl-barra-acoes">
+            <label>Região<select id="pl-foto-regiao" onchange="this.dataset.manual = '1'"></select></label>
+            <label>Momento<select id="pl-foto-momento">
+              <option value="pre">Pré-operatório</option><option value="pos">Pós-operatório</option><option value="retorno">Retorno</option><option value="outro">Outro</option>
+            </select></label>
+            <label>Data<input type="date" id="pl-foto-data"></label>
+            <label class="btn sec">Do computador<input type="file" accept="image/*" multiple hidden onchange="PLASTICA.fotosDoComputador(this)"></label>
+            <button type="button" class="btn sec" onclick="PLASTICA.fotosCelular()"><i class="ti ti-device-mobile"></i>Pelo celular</button>
+          </div>
+          <div id="pl-lista-fotos"></div>
+        </div>
+        <div class="card">
+          <div class="card-hdr"><h2>Exames</h2><span class="sub">Resultado digitado e, se quiser, a foto ou o PDF do exame.</span></div>
+          <div class="grade-pac">
+            <label class="col-2">Exame<input id="pl-ex-titulo" list="pl-ex-nomes" placeholder="Ex.: Hemograma, Mamografia, Risco cirúrgico"><datalist id="pl-ex-nomes"></datalist></label>
+            <label>Data<input type="date" id="pl-ex-data"></label>
+            <label>Arquivo (opcional)<input type="file" id="pl-ex-arquivo" accept="image/*,application/pdf"></label>
+            <label class="col-4">Resultado / observação<textarea id="pl-ex-resultado" rows="2" placeholder="Ex.: Hb 13,2; plaquetas 250 mil; BI-RADS 2"></textarea></label>
+          </div>
+          <div class="acoes"><button type="button" class="btn" onclick="PLASTICA.salvarExame()">Adicionar exame</button></div>
+          <div id="pl-lista-exames"></div>
+        </div>
+      </div>
+
+      <!-- Termos do paciente -->
+      <div id="pl-termos" hidden>
+        <div class="card">
+          <div class="card-hdr"><h2>Novo termo de consentimento</h2></div>
+          <div class="grade-pac">
+            <label class="col-2">Modelo<select id="pl-tm-modelo" onchange="PLASTICA.modeloEscolhido()"></select></label>
+            <label class="col-2">Procedimento<input id="pl-tm-proc" placeholder="Ex.: Abdominoplastia clássica"></label>
+          </div>
+          <p class="nota" id="pl-tm-aviso"></p>
+          <div class="acoes"><button type="button" class="btn" onclick="PLASTICA.novoTermo()">Preparar termo</button></div>
+        </div>
+        <div class="card">
+          <div class="card-hdr"><h2>Termos deste paciente</h2></div>
+          <div id="pl-lista-termos"></div>
+        </div>
+      </div>
+    </main>
+
+    <!-- ═══ Modelos de termos de consentimento (cirurgia plástica) ═══ -->
+    <main id="tela-termos" class="conteudo largo" hidden>
+      <header class="pag-cab"><div><h1>Termos de consentimento</h1><p class="sub">Modelos usados na cirurgia plástica. Altere o texto à vontade: o paciente recebe uma cópia do texto do dia em que o termo foi preparado.</p></div>
+        <div class="pag-acoes"><button type="button" class="btn sec" id="tm-base" onclick="TERMOS.carregarBase()">Carregar modelos do HUPE</button>
+          <button type="button" class="btn" onclick="TERMOS.novo()">Novo modelo</button></div></header>
+      <div class="pl-grade termos">
+        <div class="card"><div id="tm-lista"></div></div>
+        <div class="card" id="tm-editor" hidden>
+          <div class="grade-pac">
+            <label class="col-2">Título<input id="tm-titulo"></label>
+            <label class="col-2">Procedimento sugerido<input id="tm-proc" placeholder="Preenche o campo {{procedimento}}"></label>
+          </div>
+          <label>Texto do termo<textarea id="tm-texto" rows="22" spellcheck="true"></textarea></label>
+          <p class="nota">Campos que o sistema preenche: <code>{{paciente}}</code> <code>{{cpf}}</code> <code>{{nascimento}}</code> <code>{{procedimento}}</code>
+            <code>{{clinica}}</code> <code>{{cidade}}</code> <code>{{data}}</code> <code>{{medico}}</code> <code>{{crm}}</code>.
+            A linha <code>[ASSINATURAS]</code> marca onde entram local, data e as linhas de assinatura (paciente, responsável, testemunhas e médico).
+            Linhas curtas em MAIÚSCULAS saem em negrito.</p>
+          <label class="check"><input type="checkbox" id="tm-ativo"> Modelo em uso</label>
+          <div class="acoes">
+            <button type="button" class="btn" onclick="TERMOS.salvar()">Salvar modelo</button>
+            <button type="button" class="btn sec" onclick="TERMOS.visualizar()">Ver impresso</button>
+            <button type="button" class="btn sec perigo" id="tm-excluir" onclick="TERMOS.excluir()">Excluir</button>
+          </div>
+        </div>
+      </div>
+    </main>
+
     <main id="tela-config" class="conteudo" hidden>
       <header class="pag-cab"><div><h1>Configurações</h1></div></header>
       <div class="subabas" role="tablist">
@@ -405,6 +526,7 @@
               <label class="col-2">Especialidade<input id="eq-especialidade"></label>
               <label>CRM<input id="eq-crm"></label>
               <label class="check-lbl"><input type="checkbox" id="eq-modelo-venoso"> Laudo por frases: Doppler venoso MMII</label>
+              <label class="check-lbl col-2" title="Ficha de cirurgia plástica, desenhos, fotos e exames e termos de consentimento"><input type="checkbox" id="eq-plastica"> Módulo de cirurgia plástica</label>
             </div>
             <p class="nota">Secretária vê agenda e cadastro dos pacientes; não vê anamnese, resumo clínico, receitas nem laudos.
               Depois de salvar, crie o acesso logo abaixo.</p>
@@ -511,6 +633,50 @@
     </form>
   </dialog>
 
+  <dialog id="tp-modal" class="modal largo">
+    <form method="dialog" onsubmit="return false">
+      <div class="modal-hdr"><div><h2 id="tp-titulo">Termo</h2><span id="tp-sub" class="sub"></span></div>
+        <button type="button" class="btn-x" onclick="document.getElementById('tp-modal').close()"><i class="ti ti-x"></i></button></div>
+      <p class="nota">Este é o texto que vai para o paciente. Ajustes aqui valem só para este termo; para mudar o modelo, use Termos de consentimento no menu.</p>
+      <textarea id="tp-texto" rows="18"></textarea>
+      <div class="grade-pac">
+        <label>Entregue em<input type="date" id="tp-entregue"></label>
+        <label>Assinado em<input type="date" id="tp-assinado"></label>
+        <label class="col-2">Termo assinado (foto ou PDF)<input type="file" id="tp-arquivo" accept="image/*,application/pdf"></label>
+      </div>
+      <div id="tp-assinado-ver" class="nota"></div>
+      <div class="modal-acoes">
+        <button type="button" class="btn sec perigo" id="tp-excluir" onclick="PLASTICA.excluirTermo()">Excluir</button>
+        <span style="flex:1"></span>
+        <button type="button" class="btn sec" onclick="PLASTICA.imprimirTermo()">Imprimir</button>
+        <button type="button" class="btn" id="tp-salvar" onclick="PLASTICA.salvarTermo()">Salvar</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="dz-modal" class="modal dz-modal" onclose="DESENHO.fechou()">
+    <form method="dialog" onsubmit="return false">
+      <div class="modal-hdr"><div><h2 id="dz-titulo">Desenho</h2><span class="sub">Desenhe por cima do contorno. Use Desfazer para apagar o último traço.</span></div>
+        <button type="button" class="btn-x" onclick="DESENHO.fechar()"><i class="ti ti-x"></i></button></div>
+      <div class="dz-ferr">
+        <div class="dz-cores" id="dz-cores"></div>
+        <div class="seg" id="dz-esp">
+          <button type="button" data-v="2" onclick="DESENHO.espessura(2)">Fino</button>
+          <button type="button" data-v="4" onclick="DESENHO.espessura(4)">Médio</button>
+          <button type="button" data-v="8" onclick="DESENHO.espessura(8)">Grosso</button>
+        </div>
+        <button type="button" class="btn sec peq" id="dz-texto-btn" onclick="DESENHO.modoTexto()"><i class="ti ti-letter-t"></i>Texto</button>
+        <button type="button" class="btn sec peq" onclick="DESENHO.desfazer()"><i class="ti ti-arrow-back-up"></i>Desfazer</button>
+        <button type="button" class="btn sec peq" onclick="DESENHO.limpar()">Limpar</button>
+      </div>
+      <div class="dz-area"><canvas id="dz-canvas" width="800" height="1000"></canvas></div>
+      <label>Legenda<input id="dz-legenda" placeholder="Ex.: marcação de abdominoplastia; lesão em asa nasal D 0,8 cm"></label>
+      <div class="modal-acoes"><span style="flex:1"></span>
+        <button type="button" class="btn sec" onclick="DESENHO.fechar()">Cancelar</button>
+        <button type="button" class="btn" onclick="DESENHO.salvar()">Salvar desenho</button></div>
+    </form>
+  </dialog>
+
   <dialog id="cmd" class="cmd" aria-label="Buscar">
     <div class="cmd-busca"><i class="ti ti-search"></i>
       <input id="cmd-q" autocomplete="off" placeholder="Buscar paciente por nome ou CPF, ou digite uma ação" oninput="CMD.filtrar()" onkeydown="CMD.tecla(event)">
@@ -538,6 +704,9 @@
   <script src="js/editor-frases.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js"></script>
   <script src="js/celular.js"></script>
+  <script src="js/termos-base.js"></script>
+  <script src="js/desenho.js"></script>
+  <script src="js/plastica.js"></script>
   <script src="js/app.js"></script>
 </body>
 </html>

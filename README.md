@@ -12,6 +12,12 @@ Sistema separado do laudoflow, feito para uma clínica com **várias especialida
 - **Receituário**: receita simples ou de controle especial (2 vias), com cabeçalho e rodapé da clínica. Dá para repetir uma receita anterior.
 - **CEP**: ao digitar o CEP na ficha, o endereço é preenchido pelos Correios (ViaCEP).
 - **Imagens na anamnese**: guardadas num bucket privado do Supabase; só médicos da clínica abrem.
+- **Fotos pelo celular (QR code)**: na ficha, a foto do paciente (clique no círculo da foto) e as imagens da anamnese (botão "Pelo celular") abrem um QR code próprio. O celular envia as fotos sem login; o link vale 15 minutos, só para aquele paciente e aquele destino, e só permite enviar.
+- **Módulo de cirurgia plástica** (só para médicos marcados com "Módulo de cirurgia plástica" em Configurações > Equipe):
+  - ficha estruturada com perguntas específicas (antecedentes, trombose, GLP-1, tabagismo com carga tabágica, IMC, PHQ-4, exame por região), barra do que falta preencher e texto gerado para o prontuário;
+  - desenhos sobre contornos do corpo (face, perfil, pálpebras, tórax e mamas, abdome, corpo inteiro), com mouse, caneta ou dedo;
+  - fotos por região e momento (pré, pós, retorno), do computador ou pelo celular (QR code), e exames com resultado e foto/PDF;
+  - termos de consentimento: modelos editáveis pela clínica (começam com o texto do Serviço de Cirurgia Plástica do HUPE) e o termo de cada paciente, com entregue/assinado e o termo assinado anexado.
 - **Equipe**: médicos e secretárias, cada um com seu login.
 
 | Quem | Vê |
@@ -36,10 +42,17 @@ Essas regras valem **no banco** (RLS do `schema.sql`), não só na tela.
 | `js/editor-frases.js` | Editor das frases do laudo (modelo de cada médico). |
 | `js/inicio.js` | Tela "Hoje". |
 | `js/comandos.js` | Busca global (Ctrl+K), atalhos e tema claro/escuro. |
+| `foto.html` + `js/foto-celular.js` | Página aberta no celular pelo QR code. |
+| `js/celular.js` | Janela do QR code na ficha (recebe as fotos). |
+| `js/plastica.js` | Módulo de cirurgia plástica (ficha, fotos e exames, termos) e modelos de termos. |
+| `js/desenho.js` | Editor de desenho sobre contornos do corpo. |
+| `js/termos-base.js` | Texto-base dos termos (HUPE), carregado uma vez como modelo editável. |
 | `js/db.js` | Acesso aos dados (Supabase ou modo demonstração). |
 | `schema.sql` | Tabelas e regras de acesso. |
 | `sql/02_imagens_e_receitas.sql` | Imagens da anamnese e receitas. |
 | `sql/03_modelos_laudo.sql` | Frases do laudo editáveis por médico. |
+| `sql/04_fotos_celular.sql` | Foto do paciente e envio de fotos pelo celular. |
+| `sql/05_cirurgia_plastica.sql` | Módulo de cirurgia plástica (fichas, mídias, termos). |
 | `sql/primeiro_acesso.sql` | Cria a clínica e o administrador. |
 
 ## Rodar localmente
@@ -53,7 +66,7 @@ npx serve -l 4322 .
 
 ## Instalar num projeto Supabase
 
-1. No **SQL Editor**, rode `schema.sql`, depois `sql/02_imagens_e_receitas.sql` e `sql/03_modelos_laudo.sql`.
+1. No **SQL Editor**, rode `schema.sql`, depois `sql/02_imagens_e_receitas.sql`, `sql/03_modelos_laudo.sql`, `sql/04_fotos_celular.sql` e `sql/05_cirurgia_plastica.sql`.
 2. Troque os valores marcados em `sql/primeiro_acesso.sql` e rode o arquivo.
 3. Em **Authentication > Users > Add user**, crie o login do administrador com o **mesmo e-mail**.
 4. Em **Authentication > Sign In / Providers**, deixe **"Allow new users to sign up"** desligado.
