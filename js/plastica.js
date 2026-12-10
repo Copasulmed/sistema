@@ -504,7 +504,7 @@ const PLASTICA = (() => {
     el('pl-lista-termos').innerHTML = termos.length ? `<table class="tabela"><thead><tr><th>Termo</th><th>Procedimento</th><th>Preparado</th><th>Entregue</th><th>Assinado</th><th></th></tr></thead><tbody>
       ${termos.map(t => `<tr><td class="forte">${esc(t.titulo)}</td><td>${esc(t.procedimento || '')}</td><td class="num">${fmtData(t.criado_em)}</td>
         <td class="num">${t.entregue_em ? fmtData(t.entregue_em) : '<span class="suave">—</span>'}</td>
-        <td class="num">${t.assinado_em ? fmtData(t.assinado_em) : '<span class="suave">—</span>'}${t.caminho_assinado ? ' <i class="ti ti-paperclip" title="Termo assinado anexado"></i>' : ''}</td>
+        <td class="num">${t.assinado_em ? fmtData(t.assinado_em) : t.assinatura_status === 'pendente' ? '<span class="tag-pend">aguardando</span>' : '<span class="suave">—</span>'}${t.assinatura_status === 'assinado' ? ' <span class="tag-ok">eletrônica</span>' : ''}${t.caminho_assinado ? ' <i class="ti ti-paperclip" title="Termo assinado anexado"></i>' : ''}</td>
         <td class="acoes-linha"><button type="button" class="btn sec peq" onclick="PLASTICA.abrirTermo('${t.id}')">Abrir</button></td></tr>`).join('')}
       </tbody></table>` : '<div class="vazio">Nenhum termo preparado para este paciente.</div>';
   }
@@ -541,11 +541,79 @@ const PLASTICA = (() => {
     el('tp-modal').dataset.modo = 'termo'; el('tp-modal').classList.remove('so-texto');
     el('tp-titulo').textContent = t.titulo;
     el('tp-sub').textContent = [pac.nome, t.procedimento].filter(Boolean).join(' · ');
-    el('tp-texto').value = t.texto; el('tp-texto').readOnly = !meu;
+    el('tp-texto').value = t.texto; el('tp-texto').readOnly = !meu || !!t.assinatura_status;
     el('tp-entregue').value = t.entregue_em || ''; el('tp-assinado').value = t.assinado_em || ''; el('tp-arquivo').value = '';
     el('tp-salvar').hidden = el('tp-excluir').hidden = !meu;
     el('tp-assinado-ver').innerHTML = t.caminho_assinado ? `<button type="button" class="btn-link" onclick="PLASTICA.verAssinado()"><i class="ti ti-paperclip"></i> Ver termo assinado</button>` : '';
-    el('tp-modal').showModal();
+    renderAssinatura();
+    if (!el('tp-modal').open) el('tp-modal').showModal();
+  }
+
+  // ── assinatura eletrônica do paciente (link/QR; ver assinar.html) ──
+  let pollAss = null;
+  const linkAssinar = tk => `${location.href.replace(/[?#].*$/, '').replace(/[^/]*$/, '')}assinar.html?t=${tk}${DB.online ? '' : '&demo=1'}`;
+  async function renderAssinatura(){
+    clearInterval(pollAss);
+    const t = termoAtual, box = el('tp-assin'); if (!t) { box.innerHTML = ''; return; }
+    const meu = t.autor_id === APP.eu.id;
+    if (t.assinatura_status === 'assinado') {
+      const a = t.assinatura || {};
+      const u = await DB.arquivos.urls([t.caminho_assinatura, t.caminho_selfie].filter(Boolean)).catch(() => ({}));
+      const g = a.geo || {};
+      const geoTxt = g.lat != null ? `<a href="https://www.google.com/maps?q=${g.lat},${g.lon}" target="_blank" rel="noopener">${g.lat}, ${g.lon}</a> (±${g.precisao_m} m)` : 'não autorizada pelo paciente';
+      box.innerHTML = `<div class="tp-ok"><div class="tp-ok-tit"><i class="ti ti-shield-check"></i> Assinado eletronicamente em ${esc(fmtDataHora(a.assinado_em))}</div>
+        <div class="tp-ok-grade">
+          <div class="tp-ok-imgs">${u[t.caminho_selfie] ? `<button type="button" class="tp-selfie" style="background-image:url('${u[t.caminho_selfie]}')" onclick="verImagem('${u[t.caminho_selfie]}')" title="Selfie"></button>` : ''}
+            ${u[t.caminho_assinatura] ? `<img class="tp-rubrica" src="${u[t.caminho_assinatura]}" alt="Assinatura">` : ''}</div>
+          <dl><dt>Nome informado</dt><dd>${esc(a.nome || '')}</dd><dt>Identificação</dt><dd>${esc(a.documento || '')}</dd>
+            <dt>IP</dt><dd>${esc(a.ip || '—')}</dd><dt>Localização</dt><dd>${geoTxt}</dd>
+            <dt>Aparelho</dt><dd>${esc([a.aparelho?.plataforma, a.aparelho?.tela, a.aparelho?.fuso].filter(Boolean).join(' · ') || '—')}</dd>
+            <dt>Hash SHA-256</dt><dd class="hash">${esc(a.hash_sha256 || t.hash_texto || '')}</dd></dl>
+        </div><p class="nota">O texto do termo ficou travado no momento da assinatura. O impresso traz a assinatura e uma página de comprovação.</p></div>`;
+      return;
+    }
+    if (t.assinatura_status === 'pendente') {
+      const url = linkAssinar(t.assinatura_token);
+      const vencido = new Date(t.assinatura_expira) < new Date();
+      const tel = String(pac.whatsapp || pac.telefone || '').replace(/\D/g, '');
+      const msg = encodeURIComponent(`Olá, ${pac.nome.split(' ')[0]}! Segue o link para ler e assinar o ${t.titulo.replace(/^Termo de consentimento\s*[—-]\s*/i, 'termo de consentimento — ')}${t.procedimento ? ' (' + t.procedimento + ')' : ''}: ${url}`);
+      box.innerHTML = `<div class="tp-pend"><div class="tp-pend-qr" id="tp-qr"></div>
+        <div><b>${vencido ? 'O link venceu.' : 'Aguardando a assinatura do paciente.'}</b>
+          <p class="nota">${vencido ? 'Gere um novo link para o paciente assinar.' : `O paciente lê o QR code ou abre o link no celular, confere a identidade, tira uma selfie, informa a localização e assina com o dedo. Link válido até ${esc(fmtDataHora(t.assinatura_expira))}.`}</p>
+          <div class="cel-link"><input readonly value="${esc(url)}" onclick="this.select()"><button type="button" class="btn sec" onclick="navigator.clipboard.writeText('${esc(url)}').then(() => toast('Link copiado.'))">Copiar</button></div>
+          <div class="acoes">${tel ? `<a class="btn sec" target="_blank" rel="noopener" href="https://wa.me/${tel.length <= 11 ? '55' + tel : tel}?text=${msg}"><i class="ti ti-brand-whatsapp"></i>Enviar por WhatsApp</a>` : ''}
+            ${meu ? `<button type="button" class="btn sec" onclick="PLASTICA.enviarAssinatura()">Gerar novo link</button><button type="button" class="btn sec perigo" onclick="PLASTICA.cancelarAssinatura()">Cancelar envio</button>` : ''}</div></div></div>`;
+      const qr = qrcode(0, 'M'); qr.addData(url); qr.make(); el('tp-qr').innerHTML = qr.createSvgTag({ cellSize: 5, margin: 2, scalable: true });
+      if (!vencido) pollAss = setInterval(async () => {
+        if (!el('tp-modal').open || termoAtual?.id !== t.id) { clearInterval(pollAss); return; }
+        const n = await DB.plastica.termos.obter(t.id).catch(() => null);
+        if (n?.assinatura_status === 'assinado') {
+          clearInterval(pollAss); termos = await DB.plastica.termos.listar({ paciente_id: pac.id }); renderTermos();
+          termoAtual = termos.find(x => x.id === t.id); abrirTermo(t.id); toast('O paciente assinou o termo.');
+        }
+      }, 4000);
+      return;
+    }
+    box.innerHTML = meu ? `<div class="tp-enviar"><div><b>Assinatura eletrônica</b><p class="nota">Gera um link e um QR code para o paciente assinar no celular, com selfie, localização e assinatura com o dedo. Depois de enviado, o texto fica travado.</p></div>
+      <button type="button" class="btn" onclick="PLASTICA.enviarAssinatura()"><i class="ti ti-signature"></i>Enviar para assinatura</button></div>` : '';
+  }
+  async function enviarAssinatura(){
+    const t = termoAtual; if (!t) return;
+    if (el('tp-texto').value !== t.texto && !confirm('O texto foi alterado. Salvar as alterações e enviar este texto para assinatura?')) return;
+    try {
+      carregando(true);
+      const tk = crypto.randomUUID ? crypto.randomUUID() : ([1e7]+-1e3+-4e3+-8e3+-1e11).replace(/[018]/g, c => (c ^ crypto.getRandomValues(new Uint8Array(1))[0] & 15 >> c / 4).toString(16));
+      await DB.plastica.termos.salvar({ id: t.id, texto: el('tp-texto').value, assinatura_status: 'pendente', assinatura_token: tk,
+        assinatura_expira: new Date(Date.now() + 72 * 3600e3).toISOString(), entregue_em: t.entregue_em || hojeISO() });
+      termos = await DB.plastica.termos.listar({ paciente_id: pac.id }); renderTermos(); abrirTermo(t.id);
+    } catch (err) { toast('Erro ao gerar o link: ' + err.message, 'err'); }
+    finally { carregando(false); }
+  }
+  async function cancelarAssinatura(){
+    const t = termoAtual; if (!t || !confirm('Cancelar o envio? O link deixa de funcionar e o texto volta a poder ser editado.')) return;
+    try { await DB.plastica.termos.salvar({ id: t.id, assinatura_status: null, assinatura_token: null, assinatura_expira: null });
+      termos = await DB.plastica.termos.listar({ paciente_id: pac.id }); renderTermos(); abrirTermo(t.id); }
+    catch (err) { toast('Erro: ' + err.message, 'err'); }
   }
   async function verAssinado(){
     const c = termoAtual?.caminho_assinado; if (!c) return;
@@ -582,13 +650,18 @@ const PLASTICA = (() => {
   function imprimirTermo(){
     if (el('tp-modal').dataset.modo === 'ficha') { PLASTICA._imprimirFicha?.(); return; }
     const t = termoAtual; if (!t) return;
+    if (t.assinatura_status === 'assinado') {
+      DB.arquivos.urls([t.caminho_assinatura, t.caminho_selfie]).then(u =>
+        TERMOS.imprimir(t.titulo, t.texto, pac, t.procedimento, t.autor_id, { ...t.assinatura, img: u[t.caminho_assinatura], selfie: u[t.caminho_selfie] }));
+      return;
+    }
     TERMOS.imprimir(t.titulo, el('tp-texto').value, pac, t.procedimento, t.autor_id);
   }
 
   return { abrir, voltar, aba, recarregar, marcar, digitou, irCampo, novaFicha, salvarFicha, verTexto, preencher,
            abrirFicha: id => { const f = fichas.find(x => x.id === id); if (f) carregarFicha(f); },
            desenhar, imprimirMidia, excluirMidia, fotosDoComputador, fotosCelular, receberFotos, salvarExame, abrirArquivo,
-           modeloEscolhido, novoTermo, abrirTermo, verAssinado, salvarTermo, excluirTermo, imprimirTermo,
+           modeloEscolhido, novoTermo, abrirTermo, verAssinado, salvarTermo, excluirTermo, imprimirTermo, enviarAssinatura, cancelarAssinatura,
            sujo: () => sujo, paciente: () => pac };
 })();
 
@@ -648,19 +721,40 @@ const TERMOS = (() => {
     finally { carregando(false); }
   }
   // Folha do termo: identificação, texto e bloco de assinaturas onde estiver [ASSINATURAS].
-  function imprimir(titulo, texto, p, procedimento, medicoId){
+  function imprimir(titulo, texto, p, procedimento, medicoId, ass = null){
     const pf = APP.perfilImpressao(medicoId || APP.eu.id);
     const linha = (rot, extra = '') => `<div class="tc-ass"><div class="tc-linha"></div><div>${rot}</div>${extra}</div>`;
+    const quando = ass ? new Date(ass.assinado_em) : null;
+    const local = ass ? `${esc(pf.cidade ? pf.cidade + ', ' : '')}${quando.toLocaleDateString('pt-BR', { day: 'numeric', month: 'long', year: 'numeric' })}.`
+                      : `${esc(pf.cidade || '________________')}, ______ de ____________________ de ________.`;
+    const linhaPac = ass
+      ? `<div class="tc-ass"><img class="tc-rubrica" src="${ass.img || ''}" alt=""><div class="tc-linha2"></div><div>Assinatura do(a) paciente</div>
+          <small>${esc(p.nome || '')} — assinado eletronicamente em ${esc(quando.toLocaleString('pt-BR'))}</small></div>`
+      : linha('Assinatura do(a) paciente', `<small>${esc(p.nome || '')}</small>`);
     const assin = `<div class="tc-bloco">
-      <p class="tc-local">${esc(pf.cidade || '________________')}, ______ de ____________________ de ________.</p>
+      <p class="tc-local">${local}</p>
       <div class="tc-grade">
-        ${linha('Assinatura do(a) paciente', `<small>${esc(p.nome || '')}</small>`)}
+        ${linhaPac}
         ${linha('Responsável (se houver)', '<small>Nome: ______________________ CPF: ______________</small>')}
         ${linha('Testemunha 1', '<small>Nome: ______________________ CPF: ______________</small>')}
         ${linha('Testemunha 2', '<small>Nome: ______________________ CPF: ______________</small>')}
         ${linha('Médico(a) responsável', `<small>${esc(pf.nome || '')}${pf.crm ? ' — CRM ' + esc(String(pf.crm).replace(/^CRM\s*/i, '')) : ''}</small>`)}
       </div></div>`;
     const partes = texto.split('[ASSINATURAS]');
+    const g = ass?.geo || {};
+    const comprovante = ass ? `<section class="pagina tc-comp"><div class="tit">COMPROVANTE DE ASSINATURA ELETRÔNICA</div>
+      <table class="tc-id"><tr><td colspan="2"><small>Documento</small>${esc(titulo)}${procedimento ? ' — ' + esc(procedimento) : ''}</td></tr>
+        <tr><td><small>Signatário (nome informado)</small>${esc(ass.nome || '')}</td><td><small>Identificação conferida</small>${esc(ass.documento || '')}</td></tr>
+        <tr><td><small>Data e hora</small>${esc(quando.toLocaleString('pt-BR'))}</td><td><small>Endereço IP</small>${esc(ass.ip || '—')}</td></tr>
+        <tr><td><small>Localização do aparelho</small>${g.lat != null ? `${g.lat}, ${g.lon} (precisão ±${g.precisao_m} m)` : 'não autorizada pelo signatário'}</td>
+          <td><small>Aparelho</small>${esc([ass.aparelho?.plataforma, ass.aparelho?.tela, ass.aparelho?.fuso].filter(Boolean).join(' · ') || '—')}</td></tr>
+        <tr><td colspan="2"><small>Navegador</small>${esc(ass.user_agent || '')}</td></tr>
+        <tr><td colspan="2"><small>Hash SHA-256 do texto assinado</small><span class="tc-hash">${esc(ass.hash_sha256 || '')}</span></td></tr></table>
+      <div class="tc-comp-imgs">${ass.selfie ? `<figure><img src="${ass.selfie}" alt=""><figcaption>Selfie no momento da assinatura</figcaption></figure>` : ''}
+        ${ass.img ? `<figure><img src="${ass.img}" alt=""><figcaption>Assinatura desenhada</figcaption></figure>` : ''}</div>
+      <p class="tc-leg">Assinatura eletrônica realizada por meio de link pessoal e temporário, com confirmação de identidade (CPF ou data de nascimento), selfie,
+        localização e registro de IP e aparelho, nos termos do art. 10, § 2º, da MP 2.200-2/2001 e da Lei 14.063/2020. O hash SHA-256 acima identifica o texto
+        exato que foi assinado; qualquer alteração no texto produz outro código.</p></section>` : '';
     const corpo = IMPRESSAO.corpoHtml(partes[0].trim()) + assin + (partes[1] ? `<div class="tc-notas">${IMPRESSAO.corpoHtml(partes[1].trim())}</div>` : '');
     const conteudo = `<section class="pagina tc">
       <div class="tit">TERMO DE CONSENTIMENTO INFORMADO</div>
@@ -668,7 +762,7 @@ const TERMOS = (() => {
       <table class="tc-id"><tr><td><small>Paciente</small>${esc(p.nome || '')}</td><td><small>Nascimento</small>${p.data_nasc ? fmtData(p.data_nasc) : ''}</td>
         <td><small>CPF</small>${p.cpf ? fmtCpf(p.cpf) : ''}</td></tr>
         <tr><td colspan="3"><small>Procedimento</small>${esc(procedimento || '')}</td></tr></table>
-      <div class="tc-texto">${corpo}</div></section>`;
+      <div class="tc-texto">${corpo}</div></section>${comprovante}`;
     IMPRESSAO.imprimirDoc(titulo + ' — ' + (p.nome || ''), conteudo, pf, CSS_TERMO);
   }
   const CSS_TERMO = `
@@ -684,7 +778,15 @@ const TERMOS = (() => {
     .tc-ass { font-size: 9pt; text-align: center; }
     .tc-ass small { display: block; font-size: 8pt; color: #444; margin-top: .5mm; }
     .tc-linha { border-top: 1px solid #000; margin-bottom: 1mm; height: 9mm; border-top-width: 0; border-bottom: 1px solid #000; }
-    .tc-notas p { font-size: 7.5pt !important; line-height: 1.3 !important; color: #333; }`;
+    .tc-notas p { font-size: 7.5pt !important; line-height: 1.3 !important; color: #333; }
+    .tc-rubrica { display: block; height: 16mm; max-width: 70mm; margin: 0 auto -2mm; object-fit: contain; }
+    .tc-linha2 { border-bottom: 1px solid #000; margin-bottom: 1mm; }
+    .tc-comp .tc-id td { font-size: 9.5pt; }
+    .tc-hash { font-family: Consolas, monospace; font-size: 8.5pt; word-break: break-all; }
+    .tc-comp-imgs { display: flex; gap: 8mm; justify-content: center; margin: 4mm 0; }
+    .tc-comp-imgs figure { margin: 0; text-align: center; font-size: 8pt; color: #444; }
+    .tc-comp-imgs img { height: 45mm; max-width: 80mm; object-fit: contain; border: 1px solid #bbb; }
+    .tc-leg { font-size: 8.5pt; line-height: 1.4; text-align: justify; color: #333; }`;
   function visualizar(){
     if (!atual) return;
     const fake = { nome: 'NOME DO PACIENTE', cpf: '', data_nasc: '' };
