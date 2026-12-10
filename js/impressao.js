@@ -194,5 +194,8 @@ ${timbrado ? `<img class="fundo" src="${pf.papel_timbrado}" alt="">` : ''}${rod}
     imprimir: (d, pf) => abrirImpressao(htmlLaudo(d, pf || {})),
     imprimirReceita: (r, p, pf) => abrirImpressao(htmlReceita(r, p, pf || {})),
     html: htmlLaudo, htmlReceita,
+    // Documentos de outros módulos (cirurgia plástica): mesma folha da clínica.
+    folha, corpoHtml, dataExtenso, assinaturaHtml,
+    imprimirDoc: (titulo, conteudo, pf, css = '') => abrirImpressao(folha(titulo, conteudo, pf || {}, css)),
   };
 })();

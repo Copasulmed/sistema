@@ -137,11 +137,13 @@ function lerImagem(inp, max, tipo){
 // ══════════════════════════════════════════════════════
 const APP = (() => {
   const el = id => document.getElementById(id);
-  const TELAS = ['inicio','agenda','pacientes','laudo','laudos','frases','config'];
+  const TELAS = ['inicio','agenda','pacientes','laudo','laudos','frases','config','plastica','termos'];
   const api = { eu: null, equipe: [] };
 
   const ehMedico = () => api.eu?.papel === 'medico';
   const temLaudo = () => ehMedico() && (api.eu.modelos_laudo || []).length > 0;
+  // Módulo de cirurgia plástica: só médicos marcados com o recurso no cadastro da equipe.
+  const temPlastica = () => ehMedico() && (api.eu.recursos || []).includes('cirurgia_plastica');
 
   async function iniciar(){
     el('modo-demo').hidden = DB.online;
@@ -205,6 +207,7 @@ const APP = (() => {
     el('nav-laudo').hidden = !temLaudo();
     el('nav-laudos').hidden = !ehMedico();
     el('nav-frases').hidden = !temLaudo();
+    el('nav-grupo-plastica').hidden = el('nav-termos').hidden = !temPlastica();
     el('nav-grupo-laudos').hidden = !ehMedico();
     document.body.classList.toggle('so-secretaria', !ehMedico());
     irPara('inicio');
@@ -222,7 +225,7 @@ const APP = (() => {
     if (tela !== 'frases' && !el('tela-frases').hidden && EDFRASES.sujo() && !confirm('Há alterações não salvas nas frases do laudo. Sair mesmo assim?')) return;
     TELAS.forEach(t => {
       el('tela-' + t).hidden = t !== tela;
-      el('nav-' + t).classList.toggle('on', t === tela);
+      el('nav-' + t)?.classList.toggle('on', t === tela);
     });
     window.scrollTo(0, 0);
     const t = el('tela-' + tela); t.classList.remove('entrando'); void t.offsetWidth; t.classList.add('entrando');
@@ -234,6 +237,7 @@ const APP = (() => {
     if (tela === 'laudos') LAUDOS.carregar();
     if (tela === 'frases') EDFRASES.carregar();
     if (tela === 'config') AJUSTES.carregar();
+    if (tela === 'termos') TERMOS.carregar();
   }
 
   // Dados da folha impressa: clínica (cabeçalho) + médico que assina.
@@ -245,7 +249,7 @@ const APP = (() => {
              nome: m.nome, crm: m.crm, especialidade: m.especialidade, assinatura: m.assinatura };
   }
 
-  return Object.assign(api, { mostrarClinica, iniciar, entrar, esqueci, salvarNovaSenha, sair, irPara, perfilImpressao, recarregarEquipe, ehMedico, temLaudo });
+  return Object.assign(api, { mostrarClinica, iniciar, entrar, esqueci, salvarNovaSenha, sair, irPara, perfilImpressao, recarregarEquipe, ehMedico, temLaudo, temPlastica });
 })();
 
 // ══════════════════════════════════════════════════════
@@ -314,6 +318,7 @@ const FICHA = (() => {
     el('fc-dados').open = novo;
     el('fc-acoes').hidden = novo;
     el('fc-btn-laudo').hidden = !APP.temLaudo();
+    el('fc-btn-plastica').hidden = !APP.temPlastica();
     el('fc-btn-receita').hidden = !APP.ehMedico();
     el('fc-btn-excluir').hidden = !APP.eu.admin;
     el('fc-clinico').hidden = novo || !APP.ehMedico();
@@ -519,11 +524,13 @@ const FICHA = (() => {
     const box = el('fc-tempo-lista');
     try {
       const med = APP.ehMedico();
-      const [ags, ans, lds, rxs] = await Promise.all([
+      const [ags, ans, lds, rxs, fps, tps] = await Promise.all([
         DB.agenda.doPaciente(atual.id),
         med ? DB.anamneses.listar(atual.id) : [],
         med ? DB.laudos.listar({ pacienteId: atual.id }) : [],
         med ? DB.receitas.doPaciente(atual.id).catch(() => []) : [],
+        med ? DB.plastica.fichas.listar({ paciente_id: atual.id }).catch(() => []) : [],
+        med ? DB.plastica.termos.listar({ paciente_id: atual.id }).catch(() => []) : [],
       ]);
       const agora = new Date().toISOString();
       const ev = [
@@ -544,6 +551,14 @@ const FICHA = (() => {
           return { quando: (l.data_exame || l.criado_em.slice(0,10)) + 'T12:00:00', ico: 'file-text', tit: 'Laudo — ' + (MODELOS[l.modelo] || l.modelo),
                    sub: m?.nome || '', data: fmtData(l.data_exame), acao: `LAUDO.abrir('${l.id}')` };
         }),
+        ...fps.map(f => {
+          const m = APP.equipe.find(y => y.id === f.autor_id);
+          return { quando: f.criado_em, ico: 'clipboard-list', tit: 'Ficha de cirurgia plástica', sub: [m?.nome, f.dados?.cirurgia].filter(Boolean).join(' · '),
+                   txt: f.dados?.queixa ? (f.dados.queixa.length > 200 ? f.dados.queixa.slice(0, 200) + '…' : f.dados.queixa) : '', data: fmtDataHora(f.criado_em),
+                   acao: APP.temPlastica() ? 'FICHA.cirurgiaPlastica()' : '' };
+        }),
+        ...tps.map(t => ({ quando: t.criado_em, ico: 'file-certificate', tit: t.titulo, sub: [t.procedimento, t.assinado_em ? 'assinado em ' + fmtData(t.assinado_em) : t.entregue_em ? 'entregue em ' + fmtData(t.entregue_em) : 'não entregue'].filter(Boolean).join(' · '),
+                           data: fmtData(t.criado_em), acao: APP.temPlastica() ? 'FICHA.cirurgiaPlastica()' : '' })),
         ...rxs.map(x => {
           const m = APP.equipe.find(y => y.id === x.medico_id);
           const meds = (x.itens || []).map(i => i.medicamento).join(', ');
@@ -561,10 +576,11 @@ const FICHA = (() => {
   }
 
   function agendar(){ if (atual?.id) AGENDA.novo({ paciente: atual }); }
+  function cirurgiaPlastica(){ if (atual?.id) PLASTICA.abrir(atual); }
   function novoLaudo(){ if (!atual?.id) return; APP.irPara('laudo', true); LAUDO.novoParaPaciente(atual); }
   function novaReceita(){ if (atual?.id) RECEITA.nova(atual); }
 
-  return { abrirFoto, definirFoto, fotosCelular, receberFotos,
+  return { abrirFoto, definirFoto, fotosCelular, receberFotos, cirurgiaPlastica, atual: () => atual,
            lista, buscar, novo, abrir, recarregar, salvarDados, excluirPaciente, salvarClinico, salvarAnamnese, editarAnamnese,
            excluirAnamnese, cancelarEdicao, agendar, novoLaudo, novaReceita, adicionarFotos, removerFoto };
 })();
@@ -727,7 +743,7 @@ const AJUSTES = (() => {
         <td class="acoes-tab"><button type="button" class="btn sec peq" onclick="AJUSTES.editarMembro('${m.id}')">Editar</button></td>
       </tr>`).join('') + `</tbody></table>`;
   }
-  function novoMembro(){ abrirMembro({ papel: 'medico', ativo: true, modelos_laudo: [], cor: '#2a6fb0' }); }
+  function novoMembro(){ abrirMembro({ papel: 'medico', ativo: true, modelos_laudo: [], recursos: [], cor: '#2a6fb0' }); }
   function editarMembro(id){ const m = APP.equipe.find(x => x.id === id); if (m) abrirMembro(m); }
   function abrirMembro(m){
     membroEditando = m;
@@ -739,6 +755,7 @@ const AJUSTES = (() => {
     el('eq-admin').checked = !!m.admin; el('eq-ativo').checked = m.ativo !== false;
     el('eq-cor').value = m.cor || '#2a6fb0';
     el('eq-modelo-venoso').checked = (m.modelos_laudo || []).includes('venoso_mmii');
+    el('eq-plastica').checked = (m.recursos || []).includes('cirurgia_plastica');
     papelMudou();
     mostrarAcesso(m);
     el('eq-form').scrollIntoView({ behavior: 'smooth', block: 'center' });
@@ -753,6 +770,7 @@ const AJUSTES = (() => {
     if (m.papel === 'medico') {
       m.especialidade = el('eq-especialidade').value.trim(); m.crm = el('eq-crm').value.trim();
       m.modelos_laudo = el('eq-modelo-venoso').checked ? ['venoso_mmii'] : [];
+      m.recursos = el('eq-plastica').checked ? ['cirurgia_plastica'] : [];
     }
     if (m.id === APP.eu.id && (!m.admin || !m.ativo)) {
       if (!confirm('Você está tirando o seu próprio acesso de administrador (ou se desativando). Continuar?')) return;

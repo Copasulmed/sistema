@@ -102,7 +102,7 @@
     const perfil = info.destino === 'perfil';
     app.innerHTML = `
       <div class="marca">Sistema da clínica</div>
-      <h1>${perfil ? 'Foto do paciente' : 'Imagens da anamnese'}</h1>
+      <h1>${perfil ? 'Foto do paciente' : info.destino === 'galeria' ? 'Fotos do paciente' : 'Imagens da anamnese'}</h1>
       <p class="sub">Paciente: <b>${esc(info.primeiro_nome)}</b> · link vale mais <span class="tempo" id="tempo"></span></p>
       <div class="cartao">
         <label class="btn">${ICO_CAM}${perfil ? 'Tirar foto do paciente' : 'Tirar foto'}
@@ -110,7 +110,7 @@
         <label class="btn sec">${ICO_GAL}Escolher da galeria
           <input type="file" accept="image/*" ${perfil ? '' : 'multiple'} onchange="FOTO.escolheu(this)"></label>
         <div class="fotos" id="fotos"></div>
-        <p class="aviso" id="aviso">${perfil ? 'Enquadre o rosto, de frente, com boa luz.' : 'Pode enviar várias imagens: exames, lesões, documentos.'}</p>
+        <p class="aviso" id="aviso">${perfil ? 'Enquadre o rosto, de frente, com boa luz.' : info.destino === 'galeria' ? 'Fundo neutro, boa luz e o mesmo enquadramento nas fotos de antes e depois.' : 'Pode enviar várias imagens: exames, lesões, documentos.'}</p>
       </div>`;
     relogio();
   }

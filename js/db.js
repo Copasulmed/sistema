@@ -36,7 +36,7 @@ const DB = (() => {
     gravar('clinicas', [{ id:'demo', nome:'Clínica Demonstração' }]);
     gravar('membros', [
       { id:'demo-med', clinica_id:'demo', email:'medico@demo', nome:'Dr. Demonstração', papel:'medico', admin:true,
-        especialidade:'Angiologia e Cirurgia Vascular', crm:'00000-UF', modelos_laudo:['venoso_mmii'], cor:'#1f6b45', ativo:true },
+        especialidade:'Angiologia e Cirurgia Vascular', crm:'00000-UF', modelos_laudo:['venoso_mmii'], recursos:['cirurgia_plastica'], cor:'#1f6b45', ativo:true },
       { id:'demo-med2', clinica_id:'demo', email:'cardio@demo', nome:'Dra. Exemplo', papel:'medico', admin:false,
         especialidade:'Cardiologia', crm:'11111-UF', modelos_laudo:[], cor:'#7a3fb0', ativo:true },
       { id:'demo-sec', clinica_id:'demo', email:'recepcao@demo', nome:'Recepção', papel:'secretaria', admin:false, modelos_laudo:[], ativo:true },
@@ -71,7 +71,7 @@ const DB = (() => {
     // Admin: cadastrar/alterar membro.
     async salvar(m){
       const campos = { email: m.email.trim().toLowerCase(), nome: m.nome.trim(), papel: m.papel, admin: !!m.admin,
-                       especialidade: m.especialidade || null, crm: m.crm || null, modelos_laudo: m.modelos_laudo || [],
+                       especialidade: m.especialidade || null, crm: m.crm || null, modelos_laudo: m.modelos_laudo || [], recursos: m.recursos || [],
                        cor: m.cor || null, ativo: m.ativo !== false };
       if (!online) return lSalvar('membros', m.id ? { id: m.id, ...campos } : campos);
       if (m.id) return r(await sb.from('membros').update(campos).eq('id', m.id).select('*').single());
@@ -212,14 +212,17 @@ const DB = (() => {
   const urlCache = {};
   const arquivos = {
     // Envia um Blob e devolve o caminho guardado na anamnese.
-    async enviar(blob, clinicaId, pacienteId){
-      const caminho = `${clinicaId}/${pacienteId}/${uuid()}.jpg`;
+    // Outros tipos (PDF de exame, PNG de desenho): pasta e extensão pelo tipo do arquivo.
+    async enviar(blob, clinicaId, pacienteId, pasta = ''){
+      const mime = blob.type || 'image/jpeg';
+      const ext = mime === 'application/pdf' ? 'pdf' : mime === 'image/png' ? 'png' : 'jpg';
+      const caminho = `${clinicaId}/${pacienteId}/${pasta ? pasta + '/' : ''}${uuid()}.${ext}`;
       if (!online) {
         const dataUrl = await new Promise(ok => { const f = new FileReader(); f.onload = () => ok(f.result); f.readAsDataURL(blob); });
         localStorage.setItem(PFX + 'arq:' + caminho, dataUrl);
         return caminho;
       }
-      r(await sb.storage.from(BUCKET).upload(caminho, blob, { contentType: 'image/jpeg', upsert: false }));
+      r(await sb.storage.from(BUCKET).upload(caminho, blob, { contentType: mime, upsert: false }));
       return caminho;
     },
     // Link temporário (1 h) para mostrar a imagem.
@@ -370,5 +373,36 @@ const DB = (() => {
     async excluir(id){ if (!online) return lExcluir('laudos', id); r(await sb.from('laudos').delete().eq('id', id)); },
   };
 
-  return { online, auth, equipe, pacientes, clinico, anamneses, arquivos, celular, fotoPaciente, receitas, agenda, modelos, laudos };
+  // ── cirurgia plástica: tabelas simples (lista por paciente, salvar, excluir) ──
+  // ordem: coluna de ordenação (mais recente primeiro).
+  function tabela(nome, ordem = 'criado_em'){
+    return {
+      async listar(filtro = {}){
+        if (!online) return ler(nome).filter(x => Object.entries(filtro).every(([k, v]) => x[k] === v))
+          .sort((a, b) => String(b[ordem] || '').localeCompare(String(a[ordem] || '')));
+        let q = sb.from(nome).select('*').order(ordem, { ascending: false });
+        Object.entries(filtro).forEach(([k, v]) => { q = q.eq(k, v); });
+        return r(await q);
+      },
+      async obter(id){
+        if (!online) return ler(nome).find(x => x.id === id) || null;
+        return r(await sb.from(nome).select('*').eq('id', id).maybeSingle());
+      },
+      async salvar(obj){
+        const { id, clinica_id, criado_em, ...campos } = obj;
+        if (!online) return lSalvar(nome, id ? { id, ...campos } : { ...campos, autor_id: campos.autor_id || DEMO_EU, atualizado_por: DEMO_EU });
+        if (id) return r(await sb.from(nome).update(campos).eq('id', id).select('*').single());
+        return r(await sb.from(nome).insert(campos).select('*').single());
+      },
+      async excluir(id){ if (!online) return lExcluir(nome, id); r(await sb.from(nome).delete().eq('id', id)); },
+    };
+  }
+  const plastica = {
+    fichas: tabela('fichas_plastica'),
+    midias: tabela('midias'),
+    termosModelo: tabela('termos_modelo', 'titulo'),
+    termos: tabela('termos_paciente'),
+  };
+
+  return { online, auth, equipe, pacientes, clinico, anamneses, arquivos, celular, fotoPaciente, receitas, agenda, modelos, laudos, plastica };
 })();

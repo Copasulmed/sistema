@@ -24,11 +24,13 @@ const CELULAR = (() => {
   async function abrir(paciente, destino){
     if (!paciente?.id) return;
     await fechar(true);
-    const perfil = destino === 'perfil';
-    el('cel-titulo').textContent = perfil ? 'Foto do paciente' : 'Imagens da anamnese pelo celular';
+    const perfil = destino === 'perfil', galeria = destino === 'galeria';
+    el('cel-titulo').textContent = perfil ? 'Foto do paciente' : galeria ? 'Fotos pelo celular — cirurgia plástica' : 'Imagens da anamnese pelo celular';
     el('cel-sub').textContent = paciente.nome;
     el('cel-passo').innerHTML = perfil
       ? 'Aponte a câmera do celular para o código, toque no link e tire a foto do paciente. Ela aparece aqui em seguida.'
+      : galeria
+      ? `Aponte a câmera do celular para o código, toque no link e tire as fotos. Elas entram em <b>${esc(document.getElementById('pl-foto-regiao')?.value || '')}</b> · <b>${esc(document.getElementById('pl-foto-momento')?.selectedOptions[0]?.text || '')}</b>.`
       : 'Aponte a câmera do celular para o código, toque no link e tire as fotos. Elas entram na anamnese que você está escrevendo.';
     el('cel-recebidas').innerHTML = '';
     el('cel-status').textContent = 'Aguardando fotos do celular…';
@@ -67,7 +69,13 @@ const CELULAR = (() => {
       try {
         const blob = await DB.celular.baixar(caminho);
         const url = URL.createObjectURL(blob);
-        if (s.destino === 'anamnese') {
+        if (s.destino === 'galeria') {
+          await PLASTICA.receberFotos([{ blob, url }]);
+          DB.arquivos.excluir([caminho]).catch(() => {});
+          s.recebidas.push(url);
+          el('cel-recebidas').insertAdjacentHTML('beforeend', `<div class="foto" style="background-image:url('${url}')"></div>`);
+          el('cel-status').innerHTML = `<b>${s.recebidas.length} ${s.recebidas.length > 1 ? 'fotos salvas' : 'foto salva'}</b> nas fotos do paciente.`;
+        } else if (s.destino === 'anamnese') {
           FICHA.receberFotos([{ blob, url }]);
           DB.arquivos.excluir([caminho]).catch(() => {});
           s.recebidas.push(url);
