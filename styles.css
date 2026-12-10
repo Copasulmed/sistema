@@ -682,3 +682,30 @@ code { font-size: 12px; background: var(--fundo); padding: 1px 4px; border-radiu
   .pl-campos { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .pl-campo.col-4, .pl-campo.col-2 { grid-column: 1 / -1; }
 }
+
+/* assinatura eletrônica do termo */
+.tp-assin:empty { display: none; }
+#tp-modal.so-texto #tp-assin { display: none; }
+.tp-enviar { display: flex; gap: 16px; align-items: center; justify-content: space-between; padding: 12px 14px; border: 1px solid var(--acento-borda); background: var(--acento-claro); border-radius: var(--raio-p); }
+.tp-enviar .nota { margin: 2px 0 0; }
+.tp-pend { display: grid; grid-template-columns: 150px minmax(0, 1fr); gap: 16px; padding: 12px 14px; border: 1px solid #e6c98f; background: #fdf6e8; border-radius: var(--raio-p); }
+.tp-pend-qr { width: 150px; height: 150px; background: #fff; border: 1px solid var(--linha); border-radius: var(--raio-p); padding: 4px; }
+.tp-pend-qr svg { width: 100%; height: 100%; display: block; }
+.tp-pend .nota { margin: 2px 0 8px; }
+.tp-pend .acoes { margin-top: 8px; }
+.tp-ok { padding: 12px 14px; border: 1px solid #9fd0b2; background: #eef8f1; border-radius: var(--raio-p); }
+.tp-ok-tit { font-weight: 600; color: #1f6b40; display: flex; gap: 6px; align-items: center; margin-bottom: 10px; }
+.tp-ok-grade { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 16px; align-items: start; }
+.tp-ok-imgs { display: flex; flex-direction: column; gap: 8px; align-items: center; }
+.tp-selfie { width: 96px; height: 96px; border-radius: 8px; border: 1px solid var(--linha); background: var(--fundo) center / cover no-repeat; cursor: zoom-in; padding: 0; }
+.tp-rubrica { width: 150px; height: 56px; object-fit: contain; background: #fff; border: 1px solid var(--linha); border-radius: 4px; }
+.tp-ok dl { display: grid; grid-template-columns: 120px minmax(0, 1fr); gap: 4px 10px; margin: 0; font-size: 13px; }
+.tp-ok dt { color: var(--tinta-3); }
+.tp-ok dd { margin: 0; overflow-wrap: anywhere; }
+.tp-ok .hash { font-family: Consolas, monospace; font-size: 11.5px; }
+.tag-pend, .tag-ok { display: inline-block; font-size: 11px; font-weight: 600; padding: 1px 7px; border-radius: 9px; }
+.tag-pend { background: #fdf0d5; color: #8a5508; }
+.tag-ok { background: #dcf1e3; color: #1f6b40; }
+:root[data-tema="escuro"] .tp-pend { background: #2e2716; border-color: #5c4a22; }
+:root[data-tema="escuro"] .tp-ok { background: #15291e; border-color: #2c5a3d; }
+:root[data-tema="escuro"] .tp-ok-tit { color: #8fd4a8; }

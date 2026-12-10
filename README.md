@@ -17,7 +17,8 @@ Sistema separado do laudoflow, feito para uma clínica com **várias especialida
   - ficha estruturada com perguntas específicas (antecedentes, trombose, GLP-1, tabagismo com carga tabágica, IMC, PHQ-4, exame por região), barra do que falta preencher e texto gerado para o prontuário;
   - desenhos sobre contornos do corpo (face, perfil, pálpebras, tórax e mamas, abdome, corpo inteiro), com mouse, caneta ou dedo;
   - fotos por região e momento (pré, pós, retorno), do computador ou pelo celular (QR code), e exames com resultado e foto/PDF;
-  - termos de consentimento: modelos editáveis pela clínica (começam com o texto do Serviço de Cirurgia Plástica do HUPE) e o termo de cada paciente, com entregue/assinado e o termo assinado anexado.
+  - termos de consentimento: modelos editáveis pela clínica (começam com o texto do Serviço de Cirurgia Plástica do HUPE) e o termo de cada paciente, com entregue/assinado e o termo assinado anexado;
+  - assinatura eletrônica do termo pelo celular do paciente (link/QR ou WhatsApp, 72 h): confere CPF ou nascimento, selfie, localização, assinatura com o dedo, IP, aparelho e hash SHA-256 do texto; o impresso sai com a assinatura e um comprovante.
 - **Equipe**: médicos e secretárias, cada um com seu login.
 
 | Quem | Vê |
@@ -47,12 +48,14 @@ Essas regras valem **no banco** (RLS do `schema.sql`), não só na tela.
 | `js/plastica.js` | Módulo de cirurgia plástica (ficha, fotos e exames, termos) e modelos de termos. |
 | `js/desenho.js` | Editor de desenho sobre contornos do corpo. |
 | `js/termos-base.js` | Texto-base dos termos (HUPE), carregado uma vez como modelo editável. |
+| `assinar.html` + `js/assinar.js` | Página do paciente para assinar o termo eletronicamente. |
 | `js/db.js` | Acesso aos dados (Supabase ou modo demonstração). |
 | `schema.sql` | Tabelas e regras de acesso. |
 | `sql/02_imagens_e_receitas.sql` | Imagens da anamnese e receitas. |
 | `sql/03_modelos_laudo.sql` | Frases do laudo editáveis por médico. |
 | `sql/04_fotos_celular.sql` | Foto do paciente e envio de fotos pelo celular. |
 | `sql/05_cirurgia_plastica.sql` | Módulo de cirurgia plástica (fichas, mídias, termos). |
+| `sql/06_assinatura_termos.sql` | Assinatura eletrônica dos termos. |
 | `sql/primeiro_acesso.sql` | Cria a clínica e o administrador. |
 
 ## Rodar localmente
@@ -66,7 +69,7 @@ npx serve -l 4322 .
 
 ## Instalar num projeto Supabase
 
-1. No **SQL Editor**, rode `schema.sql`, depois `sql/02_imagens_e_receitas.sql`, `sql/03_modelos_laudo.sql`, `sql/04_fotos_celular.sql` e `sql/05_cirurgia_plastica.sql`.
+1. No **SQL Editor**, rode `schema.sql`, depois `sql/02_imagens_e_receitas.sql`, `sql/03_modelos_laudo.sql`, `sql/04_fotos_celular.sql`, `sql/05_cirurgia_plastica.sql` e `sql/06_assinatura_termos.sql`.
 2. Troque os valores marcados em `sql/primeiro_acesso.sql` e rode o arquivo.
 3. Em **Authentication > Users > Add user**, crie o login do administrador com o **mesmo e-mail**.
 4. Em **Authentication > Sign In / Providers**, deixe **"Allow new users to sign up"** desligado.
